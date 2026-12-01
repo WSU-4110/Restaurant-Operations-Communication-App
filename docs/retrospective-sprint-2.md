@@ -22,7 +22,9 @@ Continue with workload distribution and holding each other accountable for the a
 
 
 **Presentation Feedback:**
-
+* "Couldnt tell if organization management such as removing members exists" - We will be implementing this in Sprit 3. 
+* "Their UI looked unfinished and rough." - We will be revisiting the UI again to make it more visually appealing.
+* "I could not tell whether the information entered into the application was actually being saved to the database." - We will be showing our database in the next presentation to show proof of the data being saved. 
 
 **Sprint 3:**
 
