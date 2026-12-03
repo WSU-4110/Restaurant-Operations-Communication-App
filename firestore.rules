@@ -148,6 +148,18 @@ service cloud.firestore {
       allow list: if signedIn()
                   && resource.data.ownerId == request.auth.uid;
 
+      allow update: if isOrgAdmin(organizationId)
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['joinCode'])
+                    && request.resource.data.joinCode is string
+                    && request.resource.data.joinCode.matches('[A-Z0-9]{8}')
+                    && getAfter(
+                        /databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)
+                    ).data.organizationId == organizationId
+                    && !existsAfter(
+                        /databases/$(database)/documents/joinCodes/$(resource.data.joinCode)
+                    );
+      
       match /members/{userId} {
 
         allow create: if signedIn()
@@ -254,7 +266,7 @@ service cloud.firestore {
           allow create: if canSendRoleChat(organizationId, roleId)
                         && validMessage();
         }
-
+        
         match /tasks/{taskId} {
           allow read: if canAccessRole(organizationId, roleId);
 
@@ -297,7 +309,7 @@ service cloud.firestore {
         }
       }
     }
-
+    
     match /organizations/{organizationId}/generalMessages/{messageId} {
 
       function canChat() {
@@ -322,6 +334,110 @@ service cloud.firestore {
         && request.resource.data.timestamp == request.time;
     }
 
+   
+match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} {
+    allow read: if canAccessRole(orgId, roleId);
+
+    allow create: if canAccessRole(orgId, roleId)
+        && request.resource.data.keys().hasAll([
+            'userId', 'authorName', 'text', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+            'userId', 'authorName', 'text', 'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt == request.time;
+
+    allow update, delete: if false;
+}
+
+    // FR10 - Receive Notifications
+    match /organizations/{organizationId}/notifications/{notificationId} {
+
+      function belongsToOrganization() {
+        return isMember(organizationId)
+          || isOwner(organizationId);
+      }
+
+      function isRecipient() {
+        return belongsToOrganization()
+          && resource.data.recipientId == request.auth.uid;
+      }
+
+      function isValidTaskCompletionNotification() {
+        let n = request.resource.data;
+        let taskPath = /databases/$(database)/documents/organizations/$(organizationId)/roles/$(n.roleId)/tasks/$(n.taskId);
+        let before = get(taskPath).data;
+        let after = getAfter(taskPath).data;
+
+        return belongsToOrganization()
+          && n.keys().hasAll([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt',
+            'roleId', 'taskId'
+          ])
+          && n.keys().hasOnly([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt',
+            'roleId', 'taskId'
+          ])
+          && n.roleId is string
+          && n.taskId is string
+          && canAccessRole(organizationId, n.roleId)
+          && notificationId ==
+             'completion_' + n.roleId + '_' + n.taskId
+          && before.status == 'open'
+          && after.status == 'completed'
+          && after.completedBy == request.auth.uid
+          && after.completedAt == request.time
+          && n.senderId == request.auth.uid
+          && n.recipientId == before.createdBy
+          && n.message == 'Task completed: ' + before.title
+          && n.type == 'TASK'
+          && n.read == false
+          && n.createdAt == request.time;
+      }
+
+
+      allow read: if isRecipient();
+      allow create: if isValidTaskCompletionNotification();
+
+      allow create: if isOrgAdmin(organizationId)
+        && request.resource.data.keys().hasAll([
+          'recipientId', 'senderId', 'message',
+          'type', 'read', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'recipientId', 'senderId', 'message',
+          'type', 'read', 'createdAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.recipientId is string
+        && exists(
+          /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.resource.data.recipientId)
+        )
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 1000
+        && request.resource.data.type in [
+          'TASK', 'INVENTORY', 'GENERAL'
+        ]
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isRecipient()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+
+      allow delete: if isRecipient();
+    }
+
+
     match /joinCodes/{code} {
 
       allow create: if signedIn()
@@ -334,15 +450,25 @@ service cloud.firestore {
                     && request.resource.data.createdAt == request.time
                     && getAfter(
                         /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
-                    ).data.ownerId == request.auth.uid
-                    && getAfter(
-                        /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
                     ).data.joinCode == code
-                    && getAfter(
-                        /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
-                    ).data.createdAt == request.time;
+                    && (
+                      (
+                        getAfter(
+                            /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
+                        ).data.ownerId == request.auth.uid
+                        && getAfter(
+                            /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
+                        ).data.createdAt == request.time
+                      )
+                      || isOrgAdmin(request.resource.data.organizationId)
+                    );
 
       allow get: if signedIn();
+
+      allow delete: if isOrgAdmin(resource.data.organizationId)
+                    && getAfter(
+                        /databases/$(database)/documents/organizations/$(resource.data.organizationId)
+                    ).data.joinCode != code;
     }
   }
 }

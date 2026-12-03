@@ -57,6 +57,17 @@ public class OrganizationHomeActivity extends AppCompatActivity {
             return;
         }
 
+        findViewById(R.id.notificationsButton)
+                .setOnClickListener(v -> {
+                    android.content.Intent intent =
+                            new android.content.Intent(
+                                    OrganizationHomeActivity.this,
+                                    NotificationsActivity.class);
+
+                    intent.putExtra("organizationId", organizationId);
+                    startActivity(intent);
+                });
+
         TextView organizationNameTitle = findViewById(R.id.organizationNameTitle);
         organizationNameTitle.setText(organizationName);
 

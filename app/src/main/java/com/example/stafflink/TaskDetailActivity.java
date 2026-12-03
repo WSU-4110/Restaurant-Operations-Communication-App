@@ -26,6 +26,9 @@ public class TaskDetailActivity extends AppCompatActivity {
     private ListenerRegistration taskListener;
     private Task currentTask;
     private Button completeButton;
+    private String organizationId;
+    private String roleId;
+    private String taskId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,9 +42,9 @@ public class TaskDetailActivity extends AppCompatActivity {
             return insets;
         });
 
-        String organizationId = getIntent().getStringExtra("organizationId");
-        String roleId = getIntent().getStringExtra("roleId");
-        String taskId = getIntent().getStringExtra("taskId");
+       organizationId = getIntent().getStringExtra("organizationId");
+       roleId = getIntent().getStringExtra("roleId");
+       taskId = getIntent().getStringExtra("taskId");
 
         if (organizationId == null || roleId == null || taskId == null) {
             finish();
@@ -98,7 +101,33 @@ public class TaskDetailActivity extends AppCompatActivity {
             if (updates == null) {
                 return;
             }
-            taskReference.update(updates)
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+            com.google.firebase.firestore.WriteBatch batch = db.batch();
+
+            batch.update(taskReference, updates);
+
+            DocumentReference notificationReference = db
+                    .collection("organizations")
+                    .document(organizationId)
+                    .collection("notifications")
+                    .document("completion_" + roleId + "_" + taskId);
+
+            Map<String, Object> notification = new java.util.HashMap<>();
+
+            notification.put("recipientId", currentTask.getCreatedBy());
+            notification.put("senderId", user.getUid());
+            notification.put("message", "Task completed: " + currentTask.getTitle());
+            notification.put("type", "TASK");
+            notification.put("read", false);
+            notification.put("roleId", roleId);
+            notification.put("taskId", taskId);
+            notification.put("createdAt",
+                    com.google.firebase.firestore.FieldValue.serverTimestamp());
+
+            batch.set(notificationReference, notification);
+
+            batch.commit()
                     .addOnFailureListener(e -> {
                         completeButton.setEnabled(true);
                         Toast.makeText(this, "Could not complete task: " + e.getMessage(),
