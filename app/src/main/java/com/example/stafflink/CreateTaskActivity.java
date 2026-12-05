@@ -242,6 +242,39 @@ public class CreateTaskActivity extends AppCompatActivity {
                 .collection("tasks")
                 .add(task.toMap())
                 .addOnSuccessListener(documentReference -> {
+                    android.util.Log.d("Notifications",
+                            "Task saved. Assigned role: " + selectedRoleId);
+                    FirebaseNotificationService notificationService =
+                            new FirebaseNotificationService();
+
+                    db.collection("organizations")
+                            .document(organizationId)
+                            .collection("members")
+                            .whereArrayContains("roleIds", selectedRoleId)
+                            .get()
+                            .addOnSuccessListener(members -> {
+                                android.util.Log.d("Notifications",
+                                        "Members found: " + members.size());                                for (com.google.firebase.firestore.DocumentSnapshot member
+                                        : members.getDocuments()) {
+
+                                    android.util.Log.d("Notifications",
+                                            "Sending notification to: " + member.getId());
+
+                                    notificationService.sendNotification(
+                                            organizationId,
+                                            member.getId(),
+                                            "New task assigned: " + title,
+                                            "TASK"
+                                    ).addOnFailureListener(e ->
+                                            android.util.Log.e(
+                                                    "Notifications",
+                                                    "Failed to send notification", e));
+                                }
+                            })
+                            .addOnFailureListener(e ->
+                                    android.util.Log.e(
+                                            "Notifications",
+                                            "Failed to load members", e));
                     Toast.makeText(this, "Task created successfully!",
                             Toast.LENGTH_SHORT).show();
                     finish();

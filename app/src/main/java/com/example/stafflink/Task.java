@@ -83,7 +83,9 @@ public class Task {
     public String getPriority() {
         return priority;
     }
-
+    public String getCreatedBy() {
+        return createdBy;
+    }
     public String getCreatedByName() {
         return createdByName;
     }
