@@ -62,9 +62,10 @@
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
                     app:backgroundTint="@null"
-                    android:layout_marginBottom="16dp" />
+                    android:layout_marginBottom="0dp" />
+                <!-- Set marginBottom back to 16dp when the other buttons are restored -->
 
-                <Button
+                <!-- <Button
                     android:id="@+id/activityButton"
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
@@ -74,22 +75,9 @@
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
                     app:backgroundTint="@null"
-                    android:layout_marginBottom="16dp" />
+                    android:layout_marginBottom="16dp" /> -->
 
-                <Button
-                    android:id="@+id/notificationsButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="72dp"
-                    android:text="Notifications"
-                    android:textSize="20sp"
-                    android:textAllCaps="false"
-                    android:textColor="@android:color/black"
-                    android:background="@drawable/organization_button_background"
-                    app:backgroundTint="@null"
-                    android:layout_marginBottom="16dp" />
-
-
-                <Button
+                <!-- <Button
                     android:id="@+id/issuesButton"
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
@@ -99,9 +87,9 @@
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
                     app:backgroundTint="@null"
-                    android:layout_marginBottom="16dp" />
+                    android:layout_marginBottom="16dp" /> -->
 
-                <Button
+                <!-- <Button
                     android:id="@+id/inventoryButton"
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
@@ -110,7 +98,7 @@
                     android:textAllCaps="false"
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
-                    app:backgroundTint="@null" />
+                    app:backgroundTint="@null" /> -->
 
                 <LinearLayout
                     android:id="@+id/roleChatsContainer"
@@ -168,14 +156,30 @@
                     android:textSize="26sp"
                     android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/copyJoinCodeButton"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Copy Code"
-                    android:textAllCaps="false"
-                    android:backgroundTint="@color/stafflink_1" />
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/copyJoinCodeButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Copy Code"
+                        android:textAllCaps="false"
+                        android:backgroundTint="@color/stafflink_1" />
+
+                    <Button
+                        android:id="@+id/newJoinCodeButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="New Code"
+                        android:textAllCaps="false"
+                        android:backgroundTint="@color/stafflink_1" />
+
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"

@@ -159,7 +159,7 @@ service cloud.firestore {
                     && !existsAfter(
                         /databases/$(database)/documents/joinCodes/$(resource.data.joinCode)
                     );
-      
+
       match /members/{userId} {
 
         allow create: if signedIn()
@@ -266,7 +266,7 @@ service cloud.firestore {
           allow create: if canSendRoleChat(organizationId, roleId)
                         && validMessage();
         }
-        
+
         match /tasks/{taskId} {
           allow read: if canAccessRole(organizationId, roleId);
 
@@ -309,7 +309,7 @@ service cloud.firestore {
         }
       }
     }
-    
+
     match /organizations/{organizationId}/generalMessages/{messageId} {
 
       function canChat() {
@@ -334,7 +334,7 @@ service cloud.firestore {
         && request.resource.data.timestamp == request.time;
     }
 
-   
+
 match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} {
     allow read: if canAccessRole(orgId, roleId);
 
