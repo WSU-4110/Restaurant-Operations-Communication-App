@@ -65,6 +65,18 @@
                     android:layout_marginBottom="0dp" />
                 <!-- Set marginBottom back to 16dp when the other buttons are restored -->
 
+                <Button
+                    android:id="@+id/notificationsButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:layout_marginTop="16dp"
+                    android:text="Notifications"
+                    android:textSize="20sp"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/black"
+                    android:background="@drawable/organization_button_background"
+                    app:backgroundTint="@null" />
+
                 <!-- <Button
                     android:id="@+id/activityButton"
                     android:layout_width="match_parent"
