@@ -2,8 +2,25 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="background">#FFF0DB</color>
-    <color name="stafflink_1">#298C80</color>
-    <color name="stafflink_2">#EAF3F2</color>
+    <color name="background">#F5F7F6</color>
+    <color name="stafflink_1">#1F6F68</color>
+    <color name="stafflink_2">#E3F1EF</color>
+    <color name="text_primary">#1B2422</color>
+    <color name="text_secondary">#5B6B67</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_muted">#EEF2F1</color>
+    <color name="card_border">#DCE3E1</color>
+    <color name="button_border">#B9CCC8</color>
+    <color name="input_border">#C9D4D1</color>
+    <color name="badge">#C2410C</color>
+    <color name="priority_high_bg">#FDE8DF</color>
+    <color name="priority_high_text">#9A3412</color>
+    <color name="priority_medium_bg">#FEF3C7</color>
+    <color name="priority_medium_text">#854D0E</color>
+    <color name="priority_low_bg">#E0EBF8</color>
+    <color name="priority_low_text">#1E4E8C</color>
+    <color name="divider">#EDF1F0</color>
+    <color name="on_primary_muted">#D5EBE8</color>
+    <color name="tile_border">#B9DAD5</color>
 
 </resources>

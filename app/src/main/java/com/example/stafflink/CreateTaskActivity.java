@@ -4,12 +4,18 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.ArrayList;
 import java.util.List;
+import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import com.google.firebase.auth.FirebaseAuth;
@@ -19,7 +25,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class CreateTaskActivity extends AppCompatActivity {
-    private Spinner taskPrioritySpinner;
+    private MaterialButtonToggleGroup taskPriorityGroup;
     private Spinner taskRoleSpinner;
     private FirebaseFirestore db;
     private String organizationId;
@@ -32,23 +38,27 @@ public class CreateTaskActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_create_task);
 
-        taskPrioritySpinner = findViewById(R.id.taskPrioritySpinner);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets keyboard = insets.getInsets(WindowInsetsCompat.Type.ime());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right,
+                    Math.max(systemBars.bottom, keyboard.bottom));
+            return insets;
+        });
 
-        String[] priorities = {"Low", "Medium", "High"};
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                priorities
-        );
+        String roleName = getIntent().getStringExtra("roleName");
+        if (roleName != null) {
+            TextView roleLabel = findViewById(R.id.createTaskRoleLabel);
+            roleLabel.setText(roleName);
+            roleLabel.setVisibility(View.VISIBLE);
+        }
 
-        adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
-        );
-
-        taskPrioritySpinner.setAdapter(adapter);
+        taskPriorityGroup = findViewById(R.id.taskPriorityGroup);
         taskRoleSpinner = findViewById(R.id.taskRoleSpinner);
 
         db = FirebaseFirestore.getInstance();
@@ -97,7 +107,9 @@ public class CreateTaskActivity extends AppCompatActivity {
                 }
                 selectedRoleId = roleIds.get(taskRoleSpinner.getSelectedItemPosition());
             }
-            String priority = taskPrioritySpinner.getSelectedItem().toString();
+            int checkedPriority = taskPriorityGroup.getCheckedButtonId();
+            String priority = checkedPriority == R.id.priorityHigh ? "High"
+                    : checkedPriority == R.id.priorityMedium ? "Medium" : "Low";
 
             FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
 

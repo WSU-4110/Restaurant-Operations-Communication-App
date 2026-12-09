@@ -2,6 +2,7 @@ package com.example.stafflink;
 
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -10,8 +11,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -76,7 +81,15 @@ public class ManageRolesActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_manage_roles);
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         organizationId = getIntent().getStringExtra("organizationId");
@@ -215,37 +228,77 @@ public class ManageRolesActivity extends AppCompatActivity {
     private void renderRoles() {
         rolesContainer.removeAllViews();
         if (roles.isEmpty()) {
-            addLabel(rolesContainer, "No job roles yet. Create a new role.");
+            addEmptyLabel(rolesContainer, "No job roles yet. Create one above.");
         }
         for (RoleItem role : roles) {
-            Button roleButton = new Button(this);
-            roleButton.setAllCaps(false);
-            roleButton.setText(role.name + "\n" + (role.viewChat ? "Can view chat" : "Chat disabled")
-                    + " · " + (role.sendChat ? "Can send" : "Cannot send") + "\nTap to edit");
-            roleButton.setOnClickListener(v -> showRoleDialog(role));
-            rolesContainer.addView(roleButton);
+            String chat = !role.viewChat ? "Chat off"
+                    : role.sendChat ? "Chat: view and send" : "Chat: view only";
+            View row = addRow(rolesContainer, initial(role.name), role.name, chat, null);
+            row.setOnClickListener(v -> showRoleDialog(role));
         }
     }
 
     private void renderMembers() {
         membersContainer.removeAllViews();
         if (members.isEmpty()) {
-            addLabel(membersContainer, "No members found.");
+            addEmptyLabel(membersContainer, "No members found.");
             return;
         }
         for (MemberItem member : members) {
             boolean isOwner = member.uid.equals(ownerId);
             boolean isManager = "manager".equals(member.membershipType);
-            Button button = new Button(this);
-            button.setAllCaps(false);
-            button.setText(member.displayName
-                    + (isOwner ? " (Owner)" : (isManager ? " (Manager)" : ""))
-                    + "\nAssigned roles: " + roleNames(member.roleIds)
-                    + (isOwner ? "" : "\nTap to manage"));
-            button.setEnabled(!isOwner);
-            button.setOnClickListener(v -> showMemberDialog(member));
-            membersContainer.addView(button);
+            String assigned = roleNames(member.roleIds);
+            View row = addRow(membersContainer, ChatMessageRenderer.initials(member.displayName),
+                    member.displayName,
+                    isOwner ? "Owns this organization"
+                            : "None".equals(assigned) ? "No roles assigned" : assigned,
+                    isOwner ? "Owner" : (isManager ? "Manager" : null));
+            if (isOwner) {
+                row.setClickable(false);
+                row.setBackground(null);
+                row.findViewById(R.id.manageRowChevron).setVisibility(View.INVISIBLE);
+            } else {
+                row.setOnClickListener(v -> showMemberDialog(member));
+            }
         }
+    }
+
+    private View addRow(LinearLayout container, String initial, String title,
+                        String subtitle, String badge) {
+        if (container.getChildCount() > 0) {
+            View divider = new View(this);
+            divider.setBackgroundColor(getColor(R.color.divider));
+            container.addView(divider, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        }
+        View row = getLayoutInflater().inflate(R.layout.item_manage_row, container, false);
+        TextView initialView = row.findViewById(R.id.manageRowInitial);
+        TextView titleView = row.findViewById(R.id.manageRowTitle);
+        TextView subtitleView = row.findViewById(R.id.manageRowSubtitle);
+        TextView badgeView = row.findViewById(R.id.manageRowBadge);
+        initialView.setText(initial);
+        titleView.setText(title);
+        subtitleView.setText(subtitle);
+        if (badge != null) {
+            badgeView.setText(badge);
+            badgeView.setVisibility(View.VISIBLE);
+        }
+        container.addView(row);
+        return row;
+    }
+
+    private void addEmptyLabel(LinearLayout container, String value) {
+        TextView label = new TextView(this);
+        label.setText(value);
+        label.setTextSize(14);
+        label.setTextColor(getColor(R.color.text_secondary));
+        label.setPadding(dp(16), dp(16), dp(16), dp(16));
+        container.addView(label);
+    }
+
+    private String initial(String name) {
+        return name == null || name.trim().isEmpty()
+                ? "?" : name.trim().substring(0, 1).toUpperCase();
     }
 
     private String roleNames(List<String> ids) {

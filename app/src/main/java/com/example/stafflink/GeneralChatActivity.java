@@ -2,13 +2,14 @@ package com.example.stafflink;
 
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -36,7 +37,7 @@ import java.util.Map;
 public class GeneralChatActivity extends AppCompatActivity {
 
     private EditText messageInput;
-    private Button sendButton;
+    private ImageButton sendButton;
     private LinearLayout messagesContainer;
     private ScrollView messagesScrollView;
     private CollectionReference messages;
@@ -58,13 +59,16 @@ public class GeneralChatActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_general_chat);
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main), (v, insets) -> {
                     Insets bars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars());
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    Insets keyboard = insets.getInsets(WindowInsetsCompat.Type.ime());
+                    v.setPadding(bars.left, bars.top, bars.right,
+                            Math.max(bars.bottom, keyboard.bottom));
                     return insets;
                 });
 
@@ -84,12 +88,18 @@ public class GeneralChatActivity extends AppCompatActivity {
         messagesContainer = findViewById(R.id.messagesContainer);
         messagesScrollView = findViewById(R.id.messagesScrollView);
 
-        TextView chatTitle = findViewById(R.id.chatTitle);
-        chatTitle.setText(organizationName == null
-                ? "General Chat"
-                : organizationName + " - General Chat");
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         roleId = getIntent().getStringExtra("roleId");
+        TextView chatLabel = findViewById(R.id.chatLabel);
+        TextView chatTitle = findViewById(R.id.chatTitle);
+        if (roleId == null) {
+            chatLabel.setText(organizationName == null ? "Chat" : organizationName);
+            chatTitle.setText("General");
+        } else {
+            chatLabel.setText("Role chat");
+            chatTitle.setText("");
+        }
         if (roleId != null && (roleId.isEmpty() || roleId.contains("/"))) {
             finish();
             return;
@@ -187,7 +197,7 @@ public class GeneralChatActivity extends AppCompatActivity {
         }
 
         TextView chatTitle = findViewById(R.id.chatTitle);
-        chatTitle.setText(roleSnapshot.getString("name") + " Chat");
+        chatTitle.setText(roleSnapshot.getString("name"));
         canSend = access.canSend(roleId, roleSnapshot.getData());
         updateComposer();
         if (messageListener == null) {
@@ -196,7 +206,9 @@ public class GeneralChatActivity extends AppCompatActivity {
     }
 
     private void updateComposer() {
-        sendButton.setEnabled(canSend && resolvedSenderName != null && !sending);
+        boolean sendEnabled = canSend && resolvedSenderName != null && !sending;
+        sendButton.setEnabled(sendEnabled);
+        sendButton.setAlpha(sendEnabled ? 1f : 0.4f);
         messageInput.setEnabled(canSend);
         messageInput.setHint(canSend ? "Type a message..." : "Read-only chat");
     }
@@ -340,7 +352,8 @@ public class GeneralChatActivity extends AppCompatActivity {
                     "timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
 
             View messageView = ChatMessageRenderer.create(
-                    messagesContainer, sender, text, sentAt);
+                    messagesContainer, sender, text, sentAt,
+                    currentUser.getUid().equals(senderId));
             messagesContainer.addView(messageView);
         }
         messagesScrollView.post(() ->

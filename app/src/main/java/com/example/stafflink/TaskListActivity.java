@@ -1,7 +1,10 @@
 package com.example.stafflink;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Paint;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -37,7 +40,9 @@ public class TaskListActivity extends AppCompatActivity {
 
     private LinearLayout openTasksContainer;
     private LinearLayout completedTasksContainer;
-    private TextView completedTasksHeader;
+    private View completedTasksHeader;
+    private TextView openTasksCount;
+    private TextView completedTasksCount;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,12 +66,23 @@ public class TaskListActivity extends AppCompatActivity {
             return;
         }
 
-        TextView title = findViewById(R.id.taskListTitle);
-        title.setText(roleName == null ? "Tasks" : roleName + " Tasks");
+        TextView roleLabel = findViewById(R.id.taskListRoleLabel);
+        roleLabel.setText(roleName == null ? "Role" : roleName);
+
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
+        findViewById(R.id.newTaskButton).setOnClickListener(v -> {
+            Intent intent = new Intent(this, CreateTaskActivity.class);
+            intent.putExtra("organizationId", organizationId);
+            intent.putExtra("roleId", roleId);
+            intent.putExtra("roleName", getIntent().getStringExtra("roleName"));
+            startActivity(intent);
+        });
 
         openTasksContainer = findViewById(R.id.openTasksContainer);
         completedTasksContainer = findViewById(R.id.completedTasksContainer);
         completedTasksHeader = findViewById(R.id.completedTasksHeader);
+        openTasksCount = findViewById(R.id.openTasksCount);
+        completedTasksCount = findViewById(R.id.completedTasksCount);
     }
 
     @Override
@@ -125,16 +141,22 @@ public class TaskListActivity extends AppCompatActivity {
         completedTasks.sort(Comparator.comparing(Task::getCompletedAt,
                 Comparator.nullsFirst(Comparator.reverseOrder())));
 
+        openTasksCount.setText(String.valueOf(openTasks.size()));
         openTasksContainer.removeAllViews();
         if (openTasks.isEmpty()) {
             TextView empty = new TextView(this);
-            empty.setText("No open tasks.");
+            empty.setText("No open tasks right now.");
+            empty.setTextColor(getColor(R.color.text_secondary));
+            empty.setBackgroundResource(R.drawable.card_muted);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(16), dp(24), dp(16), dp(24));
             openTasksContainer.addView(empty);
         }
         for (Task task : openTasks) {
             openTasksContainer.addView(createTaskView(task, openTasksContainer));
         }
 
+        completedTasksCount.setText(String.valueOf(completedTasks.size()));
         completedTasksContainer.removeAllViews();
         completedTasksHeader.setVisibility(completedTasks.isEmpty() ? View.GONE : View.VISIBLE);
         for (Task task : completedTasks) {
@@ -143,21 +165,23 @@ public class TaskListActivity extends AppCompatActivity {
     }
 
     private View createTaskView(Task task, LinearLayout parent) {
-        View view = LayoutInflater.from(this).inflate(R.layout.item_task, parent, false);
+        int layout = task.isCompleted() ? R.layout.item_task_completed : R.layout.item_task;
+        View view = LayoutInflater.from(this).inflate(layout, parent, false);
 
         TextView titleView = view.findViewById(R.id.taskItemTitle);
-        TextView priorityView = view.findViewById(R.id.taskItemPriority);
         TextView infoView = view.findViewById(R.id.taskItemInfo);
-
         titleView.setText(task.getTitle());
-        priorityView.setText("Priority: " + task.getPriority());
 
         if (task.isCompleted()) {
+            titleView.setPaintFlags(titleView.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             infoView.setText("Completed by " + nameOrMember(task.getCompletedByName())
-                    + " on " + formatDate(task.getCompletedAt()));
+                    + " \u00B7 " + formatDate(task.getCompletedAt()));
         } else {
+            TextView priorityView = view.findViewById(R.id.taskItemPriority);
+            priorityView.setText(task.getPriority());
+            stylePriorityChip(priorityView, task.getPriority());
             infoView.setText("Created by " + nameOrMember(task.getCreatedByName())
-                    + " on " + formatDate(task.getCreatedAt()));
+                    + " \u00B7 " + formatDate(task.getCreatedAt()));
         }
 
         view.setOnClickListener(v -> {
@@ -165,10 +189,32 @@ public class TaskListActivity extends AppCompatActivity {
             intent.putExtra("organizationId", organizationId);
             intent.putExtra("roleId", roleId);
             intent.putExtra("taskId", task.getId());
+            intent.putExtra("roleName", getIntent().getStringExtra("roleName"));
             startActivity(intent);
         });
 
         return view;
+    }
+
+    static void stylePriorityChip(TextView chip, String priority) {
+        int background;
+        int text;
+        if ("High".equals(priority)) {
+            background = R.color.priority_high_bg;
+            text = R.color.priority_high_text;
+        } else if ("Medium".equals(priority)) {
+            background = R.color.priority_medium_bg;
+            text = R.color.priority_medium_text;
+        } else {
+            background = R.color.priority_low_bg;
+            text = R.color.priority_low_text;
+        }
+        chip.setBackgroundTintList(ColorStateList.valueOf(chip.getContext().getColor(background)));
+        chip.setTextColor(chip.getContext().getColor(text));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     static String nameOrMember(String name) {

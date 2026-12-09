@@ -4,7 +4,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -26,6 +25,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.WriteBatch;
 
@@ -40,6 +40,13 @@ public class OrganizationHomeActivity extends AppCompatActivity {
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
+    private ListenerRegistration organizationListener;
+    private ListenerRegistration memberListener;
+    private ListenerRegistration rolesListener;
+    private ListenerRegistration unreadListener;
+    private DocumentSnapshot organizationSnapshot;
+    private DocumentSnapshot memberSnapshot;
+    private QuerySnapshot rolesSnapshot;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,8 +95,28 @@ public class OrganizationHomeActivity extends AppCompatActivity {
 
         syncMemberDisplayName();
 
-        Button generalButton = findViewById(R.id.generalButton);
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
+
+        View generalButton = findViewById(R.id.generalButton);
         generalButton.setOnClickListener(v -> openChat(null));
+
+        Button copyJoinCodeButton = findViewById(R.id.copyJoinCodeButton);
+        copyJoinCodeButton.setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager)
+                    getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null && currentJoinCode != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("StaffLink Join Code", currentJoinCode));
+                Toast.makeText(this, "Join code copied!", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        Button newJoinCodeButton = findViewById(R.id.newJoinCodeButton);
+        newJoinCodeButton.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Generate a new join code?")
+                .setMessage("The current code will stop working. Members who already joined stay in the organization.")
+                .setPositiveButton("Generate", (dialog, which) -> regenerateJoinCode())
+                .setNegativeButton("Cancel", null)
+                .show());
     }
 
     private void syncMemberDisplayName() {
@@ -143,45 +170,126 @@ public class OrganizationHomeActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onStart() {
+        super.onStart();
         if (db != null && organizationId != null) {
-            loadJoinCode();
-            loadRoleChats();
+            startListeners();
         }
     }
 
-    private void loadRoleChats() {
-        LinearLayout container = findViewById(R.id.roleChatsContainer);
-        container.removeAllViews();
-        TextView status = new TextView(this);
-        status.setText("Loading role...");
-        status.setPadding(0, dp(16), 0, 0);
-        container.addView(status);
+    @Override
+    protected void onStop() {
+        stopListeners();
+        super.onStop();
+    }
 
+    private void startListeners() {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) {
+            finish();
             return;
         }
 
+        LinearLayout container = findViewById(R.id.roleChatsContainer);
+        if (container.getChildCount() == 0) {
+            showRoleStatus("Loading roles...");
+        }
+
         DocumentReference organization = db.collection("organizations").document(organizationId);
-        organization.get()
-                .addOnSuccessListener(organizationSnapshot -> {
-                    organization.collection("members").document(user.getUid()).get()
-                            .addOnSuccessListener(member -> {
-                                RoleChatAccess access = new RoleChatAccess(user.getUid(),
-                                        organizationSnapshot.getString("ownerId"), member.getData());
-                                boolean isAdmin = user.getUid().equals(organizationSnapshot.getString("ownerId")) || "manager".equals(member.getString("role"));
-                                organization.collection("roles").get()
-                                        .addOnSuccessListener(roles -> renderRoleChats(
-                                                container, status, roles, access, isAdmin))
-                                        .addOnFailureListener(error -> status.setText(
-                                                "Unable to load role. Reopen this organization to retry."));
-                            })
-                            .addOnFailureListener(error -> status.setText(
-                                    "Unable to verify role access."));
-                })
-                .addOnFailureListener(error -> status.setText("Unable to load organization."));
+
+        organizationListener = organization.addSnapshotListener((snapshot, error) -> {
+            if (error != null) {
+                showRoleStatus("Unable to load organization.");
+                return;
+            }
+            organizationSnapshot = snapshot;
+            renderHome();
+        });
+
+        memberListener = organization.collection("members").document(user.getUid())
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        showRoleStatus("Unable to verify role access.");
+                        return;
+                    }
+                    memberSnapshot = snapshot;
+                    renderHome();
+                });
+
+        rolesListener = organization.collection("roles")
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        showRoleStatus("Unable to load roles.");
+                        return;
+                    }
+                    rolesSnapshot = snapshot;
+                    renderHome();
+                });
+
+        unreadListener = organization.collection("notifications")
+                .whereEqualTo("recipientId", user.getUid())
+                .whereEqualTo("read", false)
+                .addSnapshotListener((snapshot, error) -> {
+                    TextView badge = findViewById(R.id.notificationsBadge);
+                    if (error != null || snapshot == null) {
+                        badge.setVisibility(View.GONE);
+                        return;
+                    }
+                    int count = snapshot.size();
+                    badge.setText(count > 9 ? "9+" : String.valueOf(count));
+                    badge.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+                });
+    }
+
+    private void stopListeners() {
+        if (organizationListener != null) {
+            organizationListener.remove();
+            organizationListener = null;
+        }
+        if (memberListener != null) {
+            memberListener.remove();
+            memberListener = null;
+        }
+        if (rolesListener != null) {
+            rolesListener.remove();
+            rolesListener = null;
+        }
+        if (unreadListener != null) {
+            unreadListener.remove();
+            unreadListener = null;
+        }
+    }
+
+    private void renderHome() {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || organizationSnapshot == null || memberSnapshot == null
+                || rolesSnapshot == null) {
+            return;
+        }
+
+        String ownerId = organizationSnapshot.getString("ownerId");
+        boolean isAdmin = user.getUid().equals(ownerId)
+                || "manager".equals(memberSnapshot.getString("role"));
+        RoleChatAccess access = new RoleChatAccess(user.getUid(), ownerId, memberSnapshot.getData());
+
+        LinearLayout container = findViewById(R.id.roleChatsContainer);
+        renderRoleChats(container, createStatusView(), rolesSnapshot, access, isAdmin);
+        updateAdminControls(isAdmin, organizationSnapshot.getString("joinCode"));
+    }
+
+    private void showRoleStatus(String text) {
+        LinearLayout container = findViewById(R.id.roleChatsContainer);
+        container.removeAllViews();
+        TextView status = createStatusView();
+        status.setText(text);
+        container.addView(status);
+    }
+
+    private TextView createStatusView() {
+        TextView status = new TextView(this);
+        status.setPadding(dp(16), dp(16), dp(16), dp(16));
+        status.setTextColor(getColor(R.color.text_secondary));
+        return status;
     }
 
     private void renderRoleChats(LinearLayout container, TextView status,
@@ -192,19 +300,22 @@ public class OrganizationHomeActivity extends AppCompatActivity {
                 continue;
             }
 
-            Button button = new Button(this);
-            button.setAllCaps(false);
-            button.setText(role.getString("name"));
-            button.setTextSize(20);
-            button.setTextColor(Color.BLACK);
-            button.setBackgroundResource(R.drawable.organization_button_background);
-            button.setBackgroundTintList(null);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(72));
-            params.topMargin = dp(16);
-            button.setLayoutParams(params);
-            button.setOnClickListener(v -> openRole(role.getId(), role.getString("name")));
-            container.addView(button);
+            String roleName = role.getString("name");
+            if (container.getChildCount() > 0) {
+                View divider = new View(this);
+                divider.setBackgroundColor(getColor(R.color.divider));
+                container.addView(divider, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+            }
+
+            View row = getLayoutInflater().inflate(R.layout.item_role_row, container, false);
+            TextView initial = row.findViewById(R.id.roleInitial);
+            TextView name = row.findViewById(R.id.roleName);
+            name.setText(roleName);
+            initial.setText(roleName == null || roleName.trim().isEmpty()
+                    ? "?" : roleName.trim().substring(0, 1).toUpperCase());
+            row.setOnClickListener(v -> openRole(role.getId(), roleName));
+            container.addView(row);
         }
 
         if (container.getChildCount() == 0) {
@@ -227,6 +338,7 @@ public class OrganizationHomeActivity extends AppCompatActivity {
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
+
     private void openChat(String roleId) {
         Intent intent = new Intent(this, GeneralChatActivity.class);
         intent.putExtra("organizationId", organizationId);
@@ -235,69 +347,19 @@ public class OrganizationHomeActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    private void loadJoinCode() {
-        FirebaseUser user = auth.getCurrentUser();
-        if (user == null) {
-            finish();
-            return;
-        }
-
-        findViewById(R.id.manageRolesButton).setVisibility(View.GONE);
-        findViewById(R.id.joinCodeSection).setVisibility(View.GONE);
-
-        db.collection("organizations").document(organizationId).get()
-                .addOnSuccessListener(organization -> {
-                    if (!organization.exists()) {
-                        return;
-                    }
-                    String ownerId = organization.getString("ownerId");
-                    String joinCode = organization.getString("joinCode");
-                    if (user.getUid().equals(ownerId)) {
-                        showAdminControls(joinCode);
-                    } else {
-                        db.collection("organizations").document(organizationId)
-                                .collection("members").document(user.getUid()).get()
-                                .addOnSuccessListener(member -> {
-                                    if (member.exists() && "manager".equals(member.getString("role"))) {
-                                        showAdminControls(joinCode);
-                                    }
-                                })
-                                .addOnFailureListener(error -> Log.w("StaffLink", "Could not verify manager", error));
-                    }
-                })
-                .addOnFailureListener(error -> Toast.makeText(this,
-                        "Error loading organization: " + error.getMessage(),
-                        Toast.LENGTH_LONG).show());
-    }
-
-    private void showAdminControls(String joinCode) {
-        findViewById(R.id.manageRolesButton).setVisibility(View.VISIBLE);
-        if (joinCode == null || joinCode.trim().isEmpty()) {
+    private void updateAdminControls(boolean isAdmin, String joinCode) {
+        View manageRolesButton = findViewById(R.id.manageRolesButton);
+        LinearLayout joinCodeSection = findViewById(R.id.joinCodeSection);
+        manageRolesButton.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+        if (!isAdmin || joinCode == null || joinCode.trim().isEmpty()) {
+            joinCodeSection.setVisibility(View.GONE);
             return;
         }
 
         currentJoinCode = joinCode;
-        LinearLayout joinCodeSection = findViewById(R.id.joinCodeSection);
         TextView joinCodeText = findViewById(R.id.joinCodeText);
-        Button copyJoinCodeButton = findViewById(R.id.copyJoinCodeButton);
-        Button newJoinCodeButton = findViewById(R.id.newJoinCodeButton);
         joinCodeText.setText(joinCode);
         joinCodeSection.setVisibility(View.VISIBLE);
-        copyJoinCodeButton.setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager)
-                    getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("StaffLink Join Code", currentJoinCode));
-                Toast.makeText(this, "Join code copied!", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        newJoinCodeButton.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Generate a new join code?")
-                .setMessage("The current code will stop working. Members who already joined stay in the organization.")
-                .setPositiveButton("Generate", (dialog, which) -> regenerateJoinCode())
-                .setNegativeButton("Cancel", null)
-                .show());
     }
 
     private void regenerateJoinCode() {

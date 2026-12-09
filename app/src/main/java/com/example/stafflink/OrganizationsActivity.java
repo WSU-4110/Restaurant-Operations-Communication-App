@@ -30,6 +30,8 @@ public class OrganizationsActivity extends AppCompatActivity {
     private ScrollView organizationsScrollView;
     private TextView noOrganizationsText;
     private TextView organizationHelpText;
+    private LinearLayout currentRow;
+    private boolean currentRowHasSpace;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -111,6 +113,7 @@ public class OrganizationsActivity extends AppCompatActivity {
         }
 
         organizationsContainer.removeAllViews();
+        currentRow = null;
         noOrganizationsText.setVisibility(View.GONE);
         organizationHelpText.setVisibility(View.GONE);
         organizationsScrollView.setVisibility(View.GONE);
@@ -125,7 +128,8 @@ public class OrganizationsActivity extends AppCompatActivity {
                     for (DocumentSnapshot document : querySnapshot.getDocuments()) {
                         addOrganizationToList(
                                 document.getId(),
-                                document.getString("name")
+                                document.getString("name"),
+                                true
                         );
                     }
 
@@ -156,7 +160,8 @@ public class OrganizationsActivity extends AppCompatActivity {
                                                 if (document.exists()) {
                                                     addOrganizationToList(
                                                             organizationId,
-                                                            document.getString("name")
+                                                            document.getString("name"),
+                                                            false
                                                     );
                                                 }
 
@@ -191,34 +196,20 @@ public class OrganizationsActivity extends AppCompatActivity {
                 });
     }
 
-    private void addOrganizationToList(String organizationId, String organizationName) {
+    private void addOrganizationToList(String organizationId, String organizationName,
+                                       boolean owner) {
         if (organizationName == null) {
             return;
         }
 
-        Button organizationButton = new Button(OrganizationsActivity.this);
-        organizationButton.setText(organizationName);
-        organizationButton.setAllCaps(false);
-        organizationButton.setTextSize(20);
-        organizationButton.setBackgroundResource(
-                R.drawable.organization_button_background
-        );
-        organizationButton.setBackgroundTintList(null);
-        organizationButton.setTextColor(getColor(android.R.color.black));
-        organizationButton.setMinHeight((int) (70 *
-                getResources().getDisplayMetrics().density));
+        View tile = getLayoutInflater().inflate(
+                R.layout.item_organization_tile, organizationsContainer, false);
+        TextView name = tile.findViewById(R.id.orgTileName);
+        TextView role = tile.findViewById(R.id.orgTileRole);
+        name.setText(organizationName);
+        role.setText(owner ? "Owner" : "Member");
 
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-
-        params.bottomMargin = (int) (18 *
-                getResources().getDisplayMetrics().density);
-
-        organizationButton.setLayoutParams(params);
-
-        organizationButton.setOnClickListener(v -> {
+        tile.findViewById(R.id.orgTile).setOnClickListener(v -> {
             Intent intent = new Intent(
                     OrganizationsActivity.this,
                     OrganizationHomeActivity.class
@@ -230,7 +221,35 @@ public class OrganizationsActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-        organizationsContainer.addView(organizationButton);
+        LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+
+        if (currentRow == null || !currentRowHasSpace) {
+            currentRow = new LinearLayout(this);
+            currentRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (organizationsContainer.getChildCount() > 0) {
+                rowParams.topMargin = dp(14);
+            }
+            organizationsContainer.addView(currentRow, rowParams);
+
+            currentRow.addView(tile, tileParams);
+            LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(0, 1, 1f);
+            spacerParams.setMarginStart(dp(14));
+            currentRow.addView(new View(this), spacerParams);
+            currentRowHasSpace = true;
+        } else {
+            currentRow.removeViewAt(1);
+            tileParams.setMarginStart(dp(14));
+            currentRow.addView(tile, tileParams);
+            currentRowHasSpace = false;
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void updateOrganizationVisibility() {

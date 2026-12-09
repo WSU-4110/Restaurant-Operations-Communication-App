@@ -42,6 +42,8 @@ public class RoleActivity extends AppCompatActivity {
         TextView roleTitle = findViewById(R.id.roleTitle);
         roleTitle.setText(roleName);
 
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
+
         Button chatButton = findViewById(R.id.roleChatButton);
         chatButton.setOnClickListener(v -> {
             Intent intent = new Intent(this, GeneralChatActivity.class);
@@ -56,6 +58,7 @@ public class RoleActivity extends AppCompatActivity {
             Intent intent = new Intent(this, CreateTaskActivity.class);
             intent.putExtra("organizationId", organizationId);
             intent.putExtra("roleId", roleId);
+            intent.putExtra("roleName", roleName);
             startActivity(intent);
         });
 

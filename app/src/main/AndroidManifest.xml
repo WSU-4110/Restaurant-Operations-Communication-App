@@ -15,7 +15,8 @@
         android:theme="@style/Theme.StaffLink" >
         <activity
             android:name=".CreateTaskActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -63,7 +64,8 @@
             android:exported="false" />
         <activity
             android:name=".TaskDetailActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".NotificationsActivity"
             android:exported="false" />
