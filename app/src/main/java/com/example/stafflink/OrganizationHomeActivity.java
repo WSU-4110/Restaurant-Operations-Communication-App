@@ -86,6 +86,9 @@ public class OrganizationHomeActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
+        Button leaveOrganizationButton = findViewById(R.id.leaveOrganizationButton);
+        leaveOrganizationButton.setOnClickListener(v -> confirmLeaveOrganization());
+
         syncMemberDisplayName();
 
         Button generalButton = findViewById(R.id.generalButton);
@@ -242,6 +245,7 @@ public class OrganizationHomeActivity extends AppCompatActivity {
             return;
         }
 
+        findViewById(R.id.leaveOrganizationButton).setVisibility(View.GONE);
         findViewById(R.id.manageRolesButton).setVisibility(View.GONE);
         findViewById(R.id.joinCodeSection).setVisibility(View.GONE);
 
@@ -258,6 +262,10 @@ public class OrganizationHomeActivity extends AppCompatActivity {
                         db.collection("organizations").document(organizationId)
                                 .collection("members").document(user.getUid()).get()
                                 .addOnSuccessListener(member -> {
+                                    if (member.exists()) {
+                                        findViewById(R.id.leaveOrganizationButton)
+                                                .setVisibility(View.VISIBLE);
+                                    }
                                     if (member.exists() && "manager".equals(member.getString("role"))) {
                                         showAdminControls(joinCode);
                                     }
@@ -298,6 +306,77 @@ public class OrganizationHomeActivity extends AppCompatActivity {
                 .setPositiveButton("Generate", (dialog, which) -> regenerateJoinCode())
                 .setNegativeButton("Cancel", null)
                 .show());
+    }
+
+    private void confirmLeaveOrganization() {
+        new AlertDialog.Builder(this)
+                .setTitle("Leave " + organizationName + "?")
+                .setMessage("You will lose access to its roles, tasks and chats. "
+                        + "To come back, you will need a new join code.")
+                .setPositiveButton("Leave", (dialog, which) -> leaveOrganization())
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void leaveOrganization() {
+        FirebaseUser user = auth.getCurrentUser();
+        Button leaveOrganizationButton = findViewById(R.id.leaveOrganizationButton);
+        if (user == null) {
+            Toast.makeText(this, OrganizationLeavePolicy.message(
+                    OrganizationLeavePolicy.Result.NOT_SIGNED_IN), Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        String uid = user.getUid();
+        DocumentReference organization = db.collection("organizations").document(organizationId);
+        DocumentReference membership = organization.collection("members").document(uid);
+        DocumentReference userOrganization = db.collection("users").document(uid)
+                .collection("organizations").document(organizationId);
+
+        leaveOrganizationButton.setEnabled(false);
+        organization.get()
+                .addOnSuccessListener(organizationSnapshot -> membership.get()
+                        .addOnSuccessListener(member -> {
+                            OrganizationLeavePolicy.Result result = OrganizationLeavePolicy.check(
+                                    uid,
+                                    organizationSnapshot.getString("ownerId"),
+                                    member.exists() ? member.getString("role") : null);
+                            if (result != OrganizationLeavePolicy.Result.ALLOWED) {
+                                leaveOrganizationButton.setEnabled(true);
+                                Toast.makeText(this, OrganizationLeavePolicy.message(result),
+                                        Toast.LENGTH_LONG).show();
+                                return;
+                            }
+
+                            WriteBatch batch = db.batch();
+                            batch.delete(membership);
+                            batch.delete(userOrganization);
+                            batch.commit()
+                                    .addOnSuccessListener(unused -> {
+                                        Toast.makeText(this, "You left " + organizationName,
+                                                Toast.LENGTH_SHORT).show();
+                                        Intent intent = new Intent(this, OrganizationsActivity.class);
+                                        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                                        startActivity(intent);
+                                        finish();
+                                    })
+                                    .addOnFailureListener(error -> {
+                                        leaveOrganizationButton.setEnabled(true);
+                                        Toast.makeText(this, "Could not leave: " + error.getMessage(),
+                                                Toast.LENGTH_LONG).show();
+                                    });
+                        })
+                        .addOnFailureListener(error -> {
+                            leaveOrganizationButton.setEnabled(true);
+                            Toast.makeText(this, "Could not check your membership: "
+                                    + error.getMessage(), Toast.LENGTH_LONG).show();
+                        }))
+                .addOnFailureListener(error -> {
+                    leaveOrganizationButton.setEnabled(true);
+                    Toast.makeText(this, "Could not load organization: " + error.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                });
     }
 
     private void regenerateJoinCode() {
