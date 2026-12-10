@@ -103,27 +103,14 @@ public class TaskListActivity extends AppCompatActivity {
     }
 
     private void renderTasks(QuerySnapshot snapshot) {
-        List<Task> openTasks = new ArrayList<>();
-        List<Task> completedTasks = new ArrayList<>();
-        long now = System.currentTimeMillis();
-
+        List<Task> tasks = new ArrayList<>();
         for (DocumentSnapshot document : snapshot.getDocuments()) {
-            Task task = Task.fromDocument(document);
-            if (task.isCompleted()) {
-                Date completedAt = task.getCompletedAt();
-                if (completedAt != null && now - completedAt.getTime() < COMPLETED_VISIBLE_MILLIS) {
-                    completedTasks.add(task);
-                }
-            } else {
-                openTasks.add(task);
-            }
+            tasks.add(Task.fromDocument(document));
         }
 
-        openTasks.sort(Comparator.comparingInt(Task::getPriorityRank)
-                .thenComparing(Task::getCreatedAt,
-                        Comparator.nullsFirst(Comparator.reverseOrder())));
-        completedTasks.sort(Comparator.comparing(Task::getCompletedAt,
-                Comparator.nullsFirst(Comparator.reverseOrder())));
+        long now = System.currentTimeMillis();
+        List<Task> openTasks = openTasksInOrder(tasks);
+        List<Task> completedTasks = visibleCompletedTasks(tasks, now);
 
         openTasksContainer.removeAllViews();
         if (openTasks.isEmpty()) {
@@ -141,6 +128,7 @@ public class TaskListActivity extends AppCompatActivity {
             completedTasksContainer.addView(createTaskView(task, completedTasksContainer));
         }
     }
+
 
     private View createTaskView(Task task, LinearLayout parent) {
         View view = LayoutInflater.from(this).inflate(R.layout.item_task, parent, false);
@@ -169,6 +157,43 @@ public class TaskListActivity extends AppCompatActivity {
         });
 
         return view;
+    }
+
+    static boolean isCompletedVisible(Task task, long now) {
+        Date completedAt = task.getCompletedAt();
+        return task.isCompleted()
+                && completedAt != null
+                && now - completedAt.getTime() < COMPLETED_VISIBLE_MILLIS;
+    }
+
+    static int compareOpenTasks(Task a, Task b) {
+        return Comparator.comparingInt(Task::getPriorityRank)
+                .thenComparing(Task::getCreatedAt,
+                        Comparator.nullsFirst(Comparator.reverseOrder()))
+                .compare(a, b);
+    }
+
+    static List<Task> openTasksInOrder(List<Task> tasks) {
+        List<Task> result = new ArrayList<>();
+        for (Task task : tasks) {
+            if (!task.isCompleted()) {
+                result.add(task);
+            }
+        }
+        result.sort(TaskListActivity::compareOpenTasks);
+        return result;
+    }
+
+    static List<Task> visibleCompletedTasks(List<Task> tasks, long now) {
+        List<Task> result = new ArrayList<>();
+        for (Task task : tasks) {
+            if (isCompletedVisible(task, now)) {
+                result.add(task);
+            }
+        }
+        result.sort(Comparator.comparing(Task::getCompletedAt,
+                Comparator.nullsFirst(Comparator.reverseOrder())));
+        return result;
     }
 
     static String nameOrMember(String name) {
