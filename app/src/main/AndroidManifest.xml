@@ -67,6 +67,17 @@
         <activity
             android:name=".NotificationsActivity"
             android:exported="false" />
+        <activity
+            android:name=".CreateIssueActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".IssueListActivity"
+            android:exported="false" />
+        <activity
+            android:name=".IssueDetailActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".InventoryActivity"

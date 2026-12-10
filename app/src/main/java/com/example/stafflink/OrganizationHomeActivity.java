@@ -98,6 +98,13 @@ public class OrganizationHomeActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
+
+        Button issuesButton = findViewById(R.id.issuesButton);
+        issuesButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, IssueListActivity.class);
+            intent.putExtra("organizationId", organizationId);
+            startActivity(intent);
+        });
     }
 
     private void syncMemberDisplayName() {
