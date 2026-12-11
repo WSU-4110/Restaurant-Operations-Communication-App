@@ -16,3 +16,4 @@ local.properties
 .idea/
 *-debug.log
 .firebase/
+/firebase-tests/node_modules

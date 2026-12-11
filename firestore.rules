@@ -31,6 +31,18 @@ service cloud.firestore {
       return isOwner(orgId) || isManager(orgId);
     }
 
+    function canRemoveMember(orgId, targetUid) {
+      return signedIn()
+        && request.auth.uid != targetUid
+        && get(/databases/$(database)/documents/organizations/$(orgId))
+             .data.ownerId != targetUid
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(targetUid))
+        && (isOwner(orgId)
+            || (isManager(orgId)
+                && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(targetUid))
+                     .data.role == 'employee'));
+    }
+
     function validChatPermissions(p) {
       return p is map
         && p.keys().hasAll(['viewChat', 'sendChat'])
@@ -111,6 +123,11 @@ service cloud.firestore {
 
         allow read: if signedIn()
                     && request.auth.uid == userId;
+      
+        allow delete: if canRemoveMember(organizationId, userId)
+                      && !existsAfter(
+                        /databases/$(database)/documents/organizations/$(organizationId)/members/$(userId)
+                      );
       }
     }
 
@@ -226,6 +243,13 @@ service cloud.firestore {
                         && request.resource.data.displayName is string
                         && request.resource.data.displayName.size() > 0
                         && request.resource.data.displayName.size() <= 100
+                      );
+      
+
+        allow delete: if canRemoveMember(organizationId, userId)
+                      && resource.data.role != 'owner'
+                      && !existsAfter(
+                        /databases/$(database)/documents/users/$(userId)/organizations/$(organizationId)
                       );
       }
 
@@ -438,6 +462,113 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
     }
 
 
+
+    match /organizations/{organizationId}/inventory/{itemId} {
+    
+      allow read: if isMember(organizationId)
+                  || isOwner(organizationId);
+    
+      allow create: if (isMember(organizationId)
+                      || isOwner(organizationId))
+          && request.resource.data.keys().hasAll([
+            'name', 'quantity', 'category',
+            'description', 'createdBy', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'name', 'quantity', 'category',
+            'description', 'createdBy', 'createdAt'
+          ])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity >= 0
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.category.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+    
+      allow update, delete: if false;
+    }
+
+    match /organizations/{organizationId}/issues/{issueId} {
+    
+      allow read: if isMember(organizationId)
+                  || isOwner(organizationId);
+    
+      allow create: if (isMember(organizationId)
+                        || isOwner(organizationId))
+          && request.resource.data.keys().hasAll([
+              'title', 'description', 'category',
+              'createdBy', 'createdByName', 'createdAt', 'status'
+          ])
+          && request.resource.data.keys().hasOnly([
+              'title', 'description', 'category',
+              'createdBy', 'createdByName', 'createdAt', 'status'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() > 0
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.category.size() <= 100
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() > 0
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.status == 'open'
+          && request.resource.data.createdAt == request.time;
+    
+      allow update: if isOrgAdmin(organizationId)
+          && resource.data.status == 'open'
+          && request.resource.data.diff(resource.data)
+              .affectedKeys().hasOnly([
+                  'status', 'resolvedBy',
+                  'resolvedByName', 'resolvedAt'
+              ])
+          && request.resource.data.status == 'resolved'
+          && request.resource.data.resolvedBy == request.auth.uid
+          && request.resource.data.resolvedByName is string
+          && request.resource.data.resolvedByName.size() > 0
+          && request.resource.data.resolvedByName.size() <= 100
+          && request.resource.data.resolvedAt == request.time;
+    
+      allow delete: if false;
+    
+      match /comments/{commentId} {
+    
+        allow read: if isMember(organizationId)
+                    || isOwner(organizationId);
+    
+        allow create: if (isMember(organizationId)
+                          || isOwner(organizationId))
+            && exists(
+              /databases/$(database)/documents/organizations/$(organizationId)/issues/$(issueId)
+            )
+            && request.resource.data.keys().hasAll([
+                'text', 'createdBy', 'createdByName', 'createdAt'
+            ])
+            && request.resource.data.keys().hasOnly([
+                'text', 'createdBy', 'createdByName', 'createdAt'
+            ])
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdByName is string
+            && request.resource.data.createdByName.size() > 0
+            && request.resource.data.createdByName.size() <= 100
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 1000
+            && request.resource.data.createdAt == request.time;
+    
+        allow update, delete: if false;
+      }
+    }
     match /joinCodes/{code} {
 
       allow create: if signedIn()
