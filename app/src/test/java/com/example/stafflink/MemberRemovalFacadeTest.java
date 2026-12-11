@@ -13,12 +13,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Local JUnit 4 tests of member-removal business rules.
- *
- * No Firebase emulator, Android device, network, or mock framework is required:
- * the two collaborators are replaced with in-memory fakes.
- */
+
 public class MemberRemovalFacadeTest {
     private static final String ORG_ID = "test-restaurant";
     private static final String OWNER_ID = "owner-1";
@@ -120,8 +115,6 @@ public class MemberRemovalFacadeTest {
 
     @Test
     public void managerCannotRemoveRecentlyPromotedEmployee() {
-        // A previously listed employee is now a manager in the current repository state.
-        // The facade MUST re-read that state before deciding whether removal is allowed.
         members.add(EMPLOYEE_ID, "manager");
 
         Result result = remove(MANAGER_ID, EMPLOYEE_ID);
@@ -169,7 +162,24 @@ public class MemberRemovalFacadeTest {
     public void nullTargetIdIsRejectedBeforeMemberLookup() {
         Result result = remove(OWNER_ID, null);
 
-        assertRejected(result, SecurityException.class);
+        assertRejected(result, IllegalArgumentException.class);
+        assertEquals(0, members.getCalls);
+        assertEquals(0, members.removeCalls);
+    }
+
+    // Review #2: Empty and whitespace-only identifiers must never reach Firestore.
+    @Test
+    public void emptyTargetIdIsRejectedBeforeMemberLookup() {
+        Result result = remove(OWNER_ID, "");
+        assertRejected(result, IllegalArgumentException.class);
+        assertEquals(0, members.getCalls);
+        assertEquals(0, members.removeCalls);
+    }
+
+    @Test
+    public void whitespaceTargetIdIsRejectedBeforeMemberLookup() {
+        Result result = remove(OWNER_ID, "   ");
+        assertRejected(result, IllegalArgumentException.class);
         assertEquals(0, members.getCalls);
         assertEquals(0, members.removeCalls);
     }
@@ -187,7 +197,6 @@ public class MemberRemovalFacadeTest {
     private Result remove(String actorId, String targetId) {
         Result result = new Result();
         facade.removeMember(ORG_ID, actorId, targetId, result);
-        // The fakes complete callbacks synchronously for deterministic unit tests.
         assertEquals("Facade must complete the callback once", 1, result.callbackCount);
         return result;
     }
@@ -245,7 +254,6 @@ public class MemberRemovalFacadeTest {
         String lastRemovedUid;
 
         FakeMembershipRepository() {
-            // All Firebase-dependent operations are overridden, so no Firestore is used.
             super(null);
         }
 

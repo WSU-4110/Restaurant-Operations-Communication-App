@@ -40,6 +40,11 @@ public class OrganizationPermissionService {
                         return;
                     }
                     String ownerId = org.getString("ownerId");
+                    if (ownerId == null || ownerId.trim().isEmpty()) {
+                        callback.onComplete(null,
+                                new IllegalStateException("Organization has no valid owner"));
+                        return;
+                    }
                     if (actorId.equals(ownerId)) {
                         callback.onComplete(new AdminAccess(ownerId, true), null);
                         return;

@@ -68,6 +68,10 @@ public class MembershipRepository {
     }
 
     public void getMember(String orgId, String uid, OperationCallback<MemberRecord> callback) {
+        if (uid == null || uid.trim().isEmpty()) {
+            callback.onComplete(null, new IllegalArgumentException("Missing member ID"));
+            return;
+        }
         membersRef(orgId).document(uid).get(Source.SERVER)
                 .addOnSuccessListener(doc -> callback.onComplete(
                         doc.exists() ? fromDocument(doc) : null, null))
@@ -87,12 +91,14 @@ public class MembershipRepository {
     }
 
     public void removeMembership(String orgId, String uid, OperationCallback<Void> callback) {
+        if (uid == null || uid.trim().isEmpty()) {
+            callback.onComplete(null, new IllegalArgumentException("Missing member ID"));
+            return;
+        }
         DocumentReference memberRef = membersRef(orgId).document(uid);
         DocumentReference userOrgRef = db.collection("users").document(uid)
                 .collection("organizations").document(orgId);
 
-        // A batch prevents the user's org list and the actual member list diverging.
-        // Firestore Security Rules independently authorize each deletion.
         WriteBatch batch = db.batch();
         batch.delete(memberRef);
         batch.delete(userOrgRef);

@@ -17,14 +17,15 @@ public class MemberRemovalFacade {
                 callback.onComplete(null, authError);
                 return;
             }
-            if (targetUid == null || targetUid.equals(actorId)
-                    || targetUid.equals(admin.ownerId)) {
+            if (targetUid == null || targetUid.trim().isEmpty()) {
+                callback.onComplete(null, new IllegalArgumentException("Missing member ID"));
+                return;
+            }
+            if (targetUid.equals(actorId) || targetUid.equals(admin.ownerId)) {
                 callback.onComplete(null, new SecurityException(
                         "You cannot remove yourself or the organization owner"));
                 return;
             }
-            // Re-read the target's current membership from the server, so a recently
-            // promoted manager is not accidentally removed by a stale manager UI.
             members.getMember(orgId, targetUid, (target, memberError) -> {
                 if (memberError != null) {
                     callback.onComplete(null, memberError);

@@ -38,6 +38,7 @@ public class ManageRolesActivity extends AppCompatActivity {
 
     private final List<RoleRepository.RoleRecord> roles = new ArrayList<>();
     private final List<MembershipRepository.MemberRecord> members = new ArrayList<>();
+    private final Set<String> pendingRemovals = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -155,7 +156,7 @@ public class ManageRolesActivity extends AppCompatActivity {
                     + (isOwner ? " (Owner)" : (isManager ? " (Manager)" : ""))
                     + "\nAssigned roles: " + roleNames(member.roleIds)
                     + (isOwner ? "" : "\nTap to manage"));
-            button.setEnabled(!isOwner);
+            button.setEnabled(!isOwner && !pendingRemovals.contains(member.uid));
             button.setOnClickListener(v -> showMemberDialog(member));
             membersContainer.addView(button);
         }
@@ -357,6 +358,7 @@ public class ManageRolesActivity extends AppCompatActivity {
     }
 
     private boolean canShowRemoveMember(MembershipRepository.MemberRecord member) {
+        if (pendingRemovals.contains(member.uid)) return false;
         if (member.uid.equals(ownerId) || member.uid.equals(userId)) return false;
         return currentUserIsOwner || "employee".equals(member.membershipType);
     }
@@ -372,16 +374,24 @@ public class ManageRolesActivity extends AppCompatActivity {
                         + " from this organization and revokes access to its chats and tasks. "
                         + "Their account and existing message/task history will remain.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Remove", (dialog, which) ->
-                        removalFacade.removeMember(organizationId, userId, member.uid,
-                                (result, error) -> {
-                                    if (error != null) showError("Removing member", error);
-                                    else {
-                                        Toast.makeText(this, member.displayName
-                                                + " removed from organization", Toast.LENGTH_SHORT).show();
-                                        loadMembers();
-                                    }
-                                }))
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    if (!pendingRemovals.add(member.uid)) return;
+                    renderMembers();
+                    removalFacade.removeMember(organizationId, userId, member.uid,
+                            (result, error) -> {
+                                pendingRemovals.remove(member.uid);
+                                if (error != null) {
+                                    renderMembers();
+                                    showError("Removing member", error);
+                                } else {
+                                    members.removeIf(item -> member.uid.equals(item.uid));
+                                    renderMembers();
+                                    Toast.makeText(this, member.displayName
+                                            + " removed from organization", Toast.LENGTH_SHORT).show();
+                                    loadMembers();
+                                }
+                            });
+                })
                 .show();
     }
 

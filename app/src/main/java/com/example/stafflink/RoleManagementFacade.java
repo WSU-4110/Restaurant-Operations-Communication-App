@@ -108,6 +108,11 @@ public class RoleManagementFacade {
 
     public void archiveRole(String orgId, String actorId, String roleId,
                             OperationCallback<Void> callback) {
+        // Review #6: Match editRole's input validation before the Firestore lookup.
+        if (roleId == null || roleId.trim().isEmpty()) {
+            callback.onComplete(null, new IllegalArgumentException("Missing role ID"));
+            return;
+        }
         permissions.requireAdmin(orgId, actorId, (access, authError) -> {
             if (authError != null) {
                 callback.onComplete(null, authError);
@@ -148,34 +153,45 @@ public class RoleManagementFacade {
                         callback.onComplete(null, rolesError);
                         return;
                     }
-                    Set<String> validActive = new HashSet<>();
-                    for (RoleRepository.RoleRecord role : activeRoles) validActive.add(role.id);
-                    LinkedHashSet<String> ids = new LinkedHashSet<>();
-                    // Preserve existing archived assignments rather than deleting their history.
-                    for (String id : member.roleIds) {
-                        if (!validActive.contains(id)) ids.add(id);
-                    }
-                    if (selectedActiveRoleIds != null) {
-                        for (String id : selectedActiveRoleIds) {
-                            if (!validActive.contains(id)) {
-                                callback.onComplete(null, new IllegalArgumentException(
-                                        "Role list changed. Reopen the member and try again."));
-                                return;
-                            }
-                            ids.add(id);
-                        }
-                    }
-                    if (ids.size() > 20) {
-                        callback.onComplete(null, new IllegalArgumentException(
-                                "A member can have at most 20 roles"));
+                    final List<String> ids;
+                    try {
+                        // Review #5: Keep async database calls here, and isolate
+                        // role-selection validation in a single testable helper.
+                        ids = validatedAssignments(member, activeRoles, selectedActiveRoleIds);
+                    } catch (IllegalArgumentException e) {
+                        callback.onComplete(null, e);
                         return;
                     }
                     String membershipType = admin.isOwner
                             ? (makeManager ? "manager" : "employee") : null;
-                    members.updateAssignment(orgId, memberId, new ArrayList<>(ids),
-                            membershipType, callback);
+                    members.updateAssignment(orgId, memberId, ids, membershipType, callback);
                 });
             });
         });
+    }
+
+    static List<String> validatedAssignments(MembershipRepository.MemberRecord member,
+                                             List<RoleRepository.RoleRecord> activeRoles,
+                                             List<String> selectedActiveRoleIds) {
+        Set<String> validActive = new HashSet<>();
+        for (RoleRepository.RoleRecord role : activeRoles) validActive.add(role.id);
+
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (String id : member.roleIds) {
+            if (!validActive.contains(id)) ids.add(id);
+        }
+        if (selectedActiveRoleIds != null) {
+            for (String id : selectedActiveRoleIds) {
+                if (!validActive.contains(id)) {
+                    throw new IllegalArgumentException(
+                            "Role list changed. Reopen the member and try again.");
+                }
+                ids.add(id);
+            }
+        }
+        if (ids.size() > 20) {
+            throw new IllegalArgumentException("A member can have at most 20 roles");
+        }
+        return new ArrayList<>(ids);
     }
 }
