@@ -9,6 +9,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.WriteBatch;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -141,7 +143,42 @@ public class InventoryActivity extends AppCompatActivity {
 
         saveButton.setEnabled(false);
 
-        inventoryReference.add(item)
+
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+        DocumentReference orgRef = inventoryReference.getParent();
+        DocumentReference itemRef = inventoryReference.document();
+
+        orgRef.get().continueWithTask(task -> {
+
+                    String ownerId = task.getResult().getString("ownerId");
+
+                    WriteBatch batch = db.batch();
+                    batch.set(itemRef, item);
+
+                    if (InventoryIssueNotificationHelper.isLowStock(quantity)) {
+
+                        DocumentReference notificationRef = orgRef
+                                .collection("notifications")
+                                .document("inventory_low_" + itemRef.getId());
+
+                        Map<String, Object> notification = new HashMap<>();
+
+                        notification.put("recipientId", ownerId);
+                        notification.put("senderId", user.getUid());
+                        notification.put("message",
+                                InventoryIssueNotificationHelper.lowStockMessage(name));
+                        notification.put("type", "INVENTORY");
+                        notification.put("read", false);
+                        notification.put("createdAt", FieldValue.serverTimestamp());
+                        notification.put("inventoryId", itemRef.getId());
+
+                        batch.set(notificationRef, notification);
+                    }
+
+                    return batch.commit();
+                })
+
                 .addOnSuccessListener(document -> {
                     saveButton.setEnabled(true);
 

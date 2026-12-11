@@ -9,6 +9,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.WriteBatch;
+import com.google.firebase.firestore.FieldValue;
+import java.util.HashMap;
+import java.util.Map;
 
 public class CreateIssueActivity extends AppCompatActivity {
     private Spinner issueCategorySpinner;
@@ -103,6 +108,7 @@ public class CreateIssueActivity extends AppCompatActivity {
         ProfileName.load(db, creatorId, name ->
                 writeIssue(title, description, category, creatorId, name));
     }
+
     private void writeIssue(String title, String description,
                             String category, String creatorId,
                             String creatorName) {
@@ -115,21 +121,63 @@ public class CreateIssueActivity extends AppCompatActivity {
                 .setCreatedByName(creatorName)
                 .build();
 
-        db.collection("organizations")
-                .document(organizationId)
-                .collection("issues")
-                .add(issue.toMap())
-                .addOnSuccessListener(documentReference -> {
-                    Toast.makeText(this, "Issue reported successfully!",
-                            Toast.LENGTH_SHORT).show();
-                    finish();
-                })
-                .addOnFailureListener(e -> {
-                    createIssueButton.setEnabled(true);
+        DocumentReference orgRef = db.collection("organizations")
+                .document(organizationId);
 
-                    Toast.makeText(this,
-                            "Could not report issue: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show();
-                });
+        orgRef.get().addOnSuccessListener(orgDocument -> {
+
+            String ownerId = orgDocument.getString("ownerId");
+
+            if (ownerId == null || ownerId.trim().isEmpty()) {
+                createIssueButton.setEnabled(true);
+                Toast.makeText(this, "Organization owner not found",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            DocumentReference issueRef = orgRef
+                    .collection("issues").document();
+
+            DocumentReference notificationRef = orgRef
+                    .collection("notifications")
+                    .document("issue_reported_" + issueRef.getId());
+
+            Map<String, Object> notification = new HashMap<>();
+
+            notification.put("recipientId", ownerId);
+            notification.put("senderId", creatorId);
+            notification.put("message",
+                    InventoryIssueNotificationHelper
+                            .issueReportedMessage(title));
+            notification.put("type", "ISSUE");
+            notification.put("read", false);
+            notification.put("createdAt", FieldValue.serverTimestamp());
+            notification.put("issueId", issueRef.getId());
+
+            WriteBatch batch = db.batch();
+
+            batch.set(issueRef, issue.toMap());
+            batch.set(notificationRef, notification);
+
+            batch.commit()
+                    .addOnSuccessListener(unused -> {
+                        Toast.makeText(this,
+                                "Issue reported successfully!",
+                                Toast.LENGTH_SHORT).show();
+                        finish();
+                    })
+                    .addOnFailureListener(e -> {
+                        createIssueButton.setEnabled(true);
+                        Toast.makeText(this,
+                                "Could not report issue: " + e.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    });
+
+        }).addOnFailureListener(e -> {
+            createIssueButton.setEnabled(true);
+            Toast.makeText(this,
+                    "Could not load organization: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        });
     }
 }

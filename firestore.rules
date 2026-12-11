@@ -434,6 +434,38 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
 
 
 
+// Inventory collection permissions
+match /organizations/{organizationId}/inventory/{inventoryId} {
+
+    allow read: if isMember(organizationId)
+                || isOwner(organizationId);
+
+    allow create: if (isMember(organizationId)
+                     || isOwner(organizationId))
+        && request.resource.data.keys().hasAll([
+            'name', 'quantity', 'category',
+            'description', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+            'name', 'quantity', 'category',
+            'description', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 0
+        && request.resource.data.category is string
+        && request.resource.data.category.size() > 0
+        && request.resource.data.category.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+    allow update, delete: if false;
+}
+
     // FR10 - Receive Notifications
     match /organizations/{organizationId}/notifications/{notificationId} {
 
@@ -481,10 +513,113 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
           && n.createdAt == request.time;
       }
 
+function isValidIssueResolutionNotification() {
+    let n = request.resource.data;
+    let issuePath = /databases/$(database)/documents/organizations/$(organizationId)/issues/$(n.issueId);
+    let before = get(issuePath).data;
+    let after = getAfter(issuePath).data;
+
+    return isOrgAdmin(organizationId)
+        && n.keys().hasAll([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'issueId'
+        ])
+        && n.keys().hasOnly([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'issueId'
+        ])
+        && n.issueId is string
+        && notificationId == 'issue_resolved_' + n.issueId
+        && before.status == 'open'
+        && after.status == 'resolved'
+        && after.resolvedBy == request.auth.uid
+        && after.resolvedAt == request.time
+        && n.senderId == request.auth.uid
+        && n.recipientId == before.createdBy
+        && n.message == 'Issue resolved: ' + before.title
+        && n.type == 'ISSUE'
+        && n.read == false
+        && n.createdAt == request.time;
+}
+
+function isValidIssueReportedNotification() {
+    let n = request.resource.data;
+    let issuePath = /databases/$(database)/documents/organizations/$(organizationId)/issues/$(n.issueId);
+    let after = getAfter(issuePath).data;
+
+    return belongsToOrganization()
+        && n.keys().hasAll([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'issueId'
+        ])
+        && n.keys().hasOnly([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'issueId'
+        ])
+        && n.issueId is string
+        && notificationId == 'issue_reported_' + n.issueId
+        && !exists(issuePath)
+        && after.status == 'open'
+        && after.createdBy == request.auth.uid
+        && after.createdAt == request.time
+        && n.senderId == request.auth.uid
+        && n.recipientId == get(
+            /databases/$(database)/documents/organizations/$(organizationId)
+        ).data.ownerId
+        && n.message == 'New issue reported: ' + after.title
+        && n.type == 'ISSUE'
+        && n.read == false
+        && n.createdAt == request.time;
+}
+
+function isValidLowStockNotification() {
+    let n = request.resource.data;
+    let inventoryPath = /databases/$(database)/documents/organizations/$(organizationId)/inventory/$(n.inventoryId);
+    let after = getAfter(inventoryPath).data;
+
+    return belongsToOrganization()
+        && n.keys().hasAll([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'inventoryId'
+        ])
+        && n.keys().hasOnly([
+            'recipientId', 'senderId', 'message',
+            'type', 'read', 'createdAt', 'inventoryId'
+        ])
+        && n.inventoryId is string
+        && notificationId == 'inventory_low_' + n.inventoryId
+        && !exists(inventoryPath)
+        && after.quantity is int
+        && after.quantity >= 0
+        && after.quantity <= 5
+        && after.createdBy == request.auth.uid
+        && after.createdAt == request.time
+        && n.senderId == request.auth.uid
+        && n.recipientId == get(
+            /databases/$(database)/documents/organizations/$(organizationId)
+        ).data.ownerId
+        && n.message == 'Low stock alert: ' + after.name
+        && n.type == 'INVENTORY'
+        && n.read == false
+        && n.createdAt == request.time;
+}
 
       allow read: if isRecipient();
-      allow create: if isValidTaskCompletionNotification();
+      allow create: if
+          notificationId.matches('completion_.*')
+          && isValidTaskCompletionNotification();
 
+      allow create: if
+          notificationId.matches('issue_resolved_.*')
+          && isValidIssueResolutionNotification();
+
+      allow create: if
+          notificationId.matches('issue_reported_.*')
+          && isValidIssueReportedNotification();
+
+      allow create: if
+          notificationId.matches('inventory_low_.*')
+          && isValidLowStockNotification();
       allow create: if isOrgAdmin(organizationId)
         && request.resource.data.keys().hasAll([
           'recipientId', 'senderId', 'message',

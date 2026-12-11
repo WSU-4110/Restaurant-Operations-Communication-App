@@ -245,6 +245,28 @@ public class IssueDetailActivity extends AppCompatActivity {
                 }
 
                 transaction.update(issueRef, updates);
+
+                String recipientId = document.getString("createdBy");
+                String title = document.getString("title");
+
+                DocumentReference notificationRef = db
+                        .collection("organizations")
+                        .document(organizationId)
+                        .collection("notifications")
+                        .document("issue_resolved_" + issueId);
+
+                Map<String, Object> notification = new HashMap<>();
+
+                notification.put("recipientId", recipientId);
+                notification.put("senderId", userId);
+                notification.put("message",
+                        InventoryIssueNotificationHelper.issueResolvedMessage(title));
+                notification.put("type", "ISSUE");
+                notification.put("read", false);
+                notification.put("createdAt", FieldValue.serverTimestamp());
+                notification.put("issueId", issueId);
+
+                transaction.set(notificationRef, notification);
                 return true;
 
             }).addOnSuccessListener(updated -> {

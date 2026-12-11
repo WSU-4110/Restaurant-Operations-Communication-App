@@ -29,6 +29,8 @@ async function runTests() {
     });
 
     try {
+        await env.clearFirestore();
+
         const path = "organizations/test-org";
 
         await env.withSecurityRulesDisabled(async context => {
