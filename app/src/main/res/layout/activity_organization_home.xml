@@ -89,19 +89,19 @@
                     app:backgroundTint="@null"
                     android:layout_marginBottom="16dp" /> -->
 
-                <!-- <Button
+                <Button
                     android:id="@+id/issuesButton"
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
-                    android:text="Issues"
+                    android:layout_marginTop="16dp"
+                    android:text="Reported Issues"
                     android:textSize="20sp"
                     android:textAllCaps="false"
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
-                    app:backgroundTint="@null"
-                    android:layout_marginBottom="16dp" /> -->
+                    app:backgroundTint="@null" />
 
-                <!-- <Button
+                 <Button
                     android:id="@+id/inventoryButton"
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
@@ -110,7 +110,7 @@
                     android:textAllCaps="false"
                     android:textColor="@android:color/black"
                     android:background="@drawable/organization_button_background"
-                    app:backgroundTint="@null" /> -->
+                    app:backgroundTint="@null" />
 
                 <LinearLayout
                     android:id="@+id/roleChatsContainer"
