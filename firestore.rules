@@ -379,6 +379,85 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
     allow update, delete: if false;
 }
 
+    // FR17 and FR18 - Report and Manage Issues
+    match /organizations/{organizationId}/issues/{issueId} {
+
+      allow read: if isMember(organizationId)
+                  || isOwner(organizationId);
+
+      allow create: if (isMember(organizationId)
+                        || isOwner(organizationId))
+          && request.resource.data.keys().hasAll([
+              'title', 'description', 'category',
+              'createdBy', 'createdByName', 'createdAt', 'status'
+          ])
+          && request.resource.data.keys().hasOnly([
+              'title', 'description', 'category',
+              'createdBy', 'createdByName', 'createdAt', 'status'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() > 0
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.category.size() <= 100
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() > 0
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.status == 'open'
+          && request.resource.data.createdAt == request.time;
+
+  allow update: if isOrgAdmin(organizationId)
+      && resource.data.status == 'open'
+      && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+              'status', 'resolvedBy',
+              'resolvedByName', 'resolvedAt'
+          ])
+      && request.resource.data.status == 'resolved'
+      && request.resource.data.resolvedBy == request.auth.uid
+      && request.resource.data.resolvedByName is string
+      && request.resource.data.resolvedByName.size() > 0
+      && request.resource.data.resolvedByName.size() <= 100
+      && request.resource.data.resolvedAt == request.time;
+
+      allow delete: if false;
+
+      match /comments/{commentId} {
+
+        allow read: if isMember(organizationId)
+                    || isOwner(organizationId);
+
+        allow create: if (isMember(organizationId)
+                          || isOwner(organizationId))
+            && exists(
+              /databases/$(database)/documents/organizations/$(organizationId)/issues/$(issueId)
+            )
+            && request.resource.data.keys().hasAll([
+                'text', 'createdBy', 'createdByName', 'createdAt'
+            ])
+            && request.resource.data.keys().hasOnly([
+                        'text', 'createdBy', 'createdByName', 'createdAt'
+                    ])
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.createdByName is string
+                    && request.resource.data.createdByName.size() > 0
+                    && request.resource.data.createdByName.size() <= 100
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 1000
+                    && request.resource.data.createdAt == request.time;
+
+                allow update, delete: if false;
+              }
+            }
+
+
+
     // FR10 - Receive Notifications
     match /organizations/{organizationId}/notifications/{notificationId} {
 
