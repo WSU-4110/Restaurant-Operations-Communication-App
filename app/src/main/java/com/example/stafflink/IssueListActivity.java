@@ -36,7 +36,7 @@ public class IssueListActivity extends AppCompatActivity {
     private String selectedFilter = "all";
     private final List<Issue> issues = new ArrayList<>();
     private boolean issuesLoaded = false;
-
+    private boolean loadFailed = false;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -86,10 +86,22 @@ public class IssueListActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        loadIssues();
+    }
 
+    private void loadIssues() {
         if (organizationId == null || organizationId.trim().isEmpty()) {
             return;
         }
+
+        if (issueListener != null) {
+            issueListener.remove();
+            issueListener = null;
+        }
+
+        issuesLoaded = false;
+        loadFailed = false;
+        renderIssues();
 
         issueListener = db.collection("organizations")
                 .document(organizationId)
@@ -97,9 +109,9 @@ public class IssueListActivity extends AppCompatActivity {
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
-                        Toast.makeText(this,
-                                "Could not load issues: " + error.getMessage(),
-                                Toast.LENGTH_LONG).show();
+                        loadFailed = true;
+                        issuesLoaded = false;
+                        renderIssues();
                         return;
                     }
 
@@ -116,6 +128,7 @@ public class IssueListActivity extends AppCompatActivity {
                                         Comparator.nullsLast(
                                                 Comparator.reverseOrder())));
 
+                        loadFailed = false;
                         issuesLoaded = true;
                         renderIssues();
                     }
@@ -155,7 +168,20 @@ public class IssueListActivity extends AppCompatActivity {
     }
     private void renderIssues() {
         issuesContainer.removeAllViews();
+        if (loadFailed) {
+            TextView errorMessage = new TextView(this);
+            errorMessage.setText("Could not load issues. Please try again.");
+            errorMessage.setTextColor(Color.RED);
+            errorMessage.setTextSize(16);
+            issuesContainer.addView(errorMessage);
 
+            Button retryButton = new Button(this);
+            retryButton.setText("Retry");
+            retryButton.setOnClickListener(v -> loadIssues());
+            issuesContainer.addView(retryButton);
+
+            return;
+        }
         if (!issuesLoaded) {
             TextView loading = new TextView(this);
             loading.setText("Loading issues...");

@@ -33,6 +33,8 @@ public class IssueDetailActivity extends AppCompatActivity {
     private String issueId;
     private String userId;
     private boolean isManager = false;
+    private boolean activityActive = false;
+    private int permissionCheckVersion = 0;
     private Issue currentIssue;
     private ListenerRegistration issueListener;
     private ListenerRegistration commentsListener;
@@ -70,7 +72,9 @@ public class IssueDetailActivity extends AppCompatActivity {
         issueId = getIntent().getStringExtra("issueId");
         userId = FirebaseAuth.getInstance().getUid();
 
-        if (organizationId == null || issueId == null || userId == null) {
+        if (organizationId == null || organizationId.trim().isEmpty()
+                || issueId == null || issueId.trim().isEmpty()
+                || userId == null || userId.trim().isEmpty()) {
             finish();
             return;
         }
@@ -98,9 +102,14 @@ public class IssueDetailActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+
         if (issueRef == null) {
             return;
         }
+
+        activityActive = true;
+        isManager = false;
+        updateResolveButton();
 
         checkManager();
         loadIssue();
@@ -109,29 +118,48 @@ public class IssueDetailActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
-        super.onStop();
+        activityActive = false;
+        permissionCheckVersion++;
 
         if (issueListener != null) {
             issueListener.remove();
+            issueListener = null;
         }
 
         if (commentsListener != null) {
             commentsListener.remove();
+            commentsListener = null;
         }
 
         if (memberListener != null) {
             memberListener.remove();
+            memberListener = null;
         }
 
         isManager = false;
-        updateResolveButton();
+
+        if (resolveButton != null) {
+            updateResolveButton();
+        }
+
+        super.onStop();
     }
     private void checkManager() {
         DocumentReference organization = db.collection("organizations")
                 .document(organizationId);
+
         memberListener = organization.collection("members")
                 .document(userId)
                 .addSnapshotListener((document, error) -> {
+
+                    if (!activityActive || isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    final int checkVersion = ++permissionCheckVersion;
+
+                    isManager = false;
+                    updateResolveButton();
 
                     boolean hasManagerRole = error == null
                             && document != null
@@ -139,6 +167,13 @@ public class IssueDetailActivity extends AppCompatActivity {
                             && "manager".equals(document.getString("role"));
 
                     organization.get().addOnCompleteListener(task -> {
+
+                        if (!activityActive
+                                || isFinishing()
+                                || isDestroyed()
+                                || checkVersion != permissionCheckVersion) {
+                            return;
+                        }
 
                         boolean isOwner = task.isSuccessful()
                                 && task.getResult() != null

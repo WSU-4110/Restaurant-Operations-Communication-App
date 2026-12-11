@@ -42,6 +42,11 @@ async function seedData() {
                 doc(db, "organizations", ORG_ID, "members", uid),
                 { role: role }
             );
+
+            await setDoc(doc(db, "users", uid), {
+                firstName: "Test",
+                lastName: "User"
+            });
         }
     });
 }
@@ -68,15 +73,16 @@ function reportIssue(db, senderId, options = {}) {
         batch.set(issueRef, {
             title: "Broken refrigerator",
             description: "Refrigerator is not cooling",
-            category: "Equipment",
+            category: options.category ?? "Equipment",
             createdBy: senderId,
-            createdByName: "Test User",
+            createdByName: options.createdByName ?? "Test User",
             createdAt: serverTimestamp(),
             status: "open"
         });
     }
 
-    batch.set(notificationRef, {
+    if (options.createNotification !== false) {
+        batch.set(notificationRef, {
         recipientId: "owner123",
         senderId: senderId,
         message: "New issue reported: Broken refrigerator",
@@ -86,6 +92,8 @@ function reportIssue(db, senderId, options = {}) {
         issueId: "issue1",
         ...options.notification
     });
+
+    }
 
     return batch.commit();
 }
@@ -236,8 +244,79 @@ async function runTests() {
 
         console.log("PASS 10: Owner can read notification");
 
+        // Test 11
+        await resetData();
+
+        await assertSucceeds(
+            reportIssue(employee, "employee789", {
+                category: "Safety"
+            })
+        );
+
+        console.log("PASS 11: Valid category allowed");
+
+        // Test 12
+        await resetData();
+
+        await assertFails(
+            reportIssue(employee, "employee789", {
+                category: "Invalid Category"
+            })
+        );
+
+        console.log("PASS 12: Invalid category denied");
+
+        // Test 13
+        await resetData();
+
+        await assertFails(
+            reportIssue(employee, "employee789", {
+                createNotification: false
+            })
+        );
+
+        console.log("PASS 13: Issue without notification denied");
+
+        // Test 14
+        await resetData();
+
+        await assertSucceeds(
+            reportIssue(employee, "employee789", {
+                createdByName: "Test User"
+            })
+        );
+
+        console.log("PASS 14: Correct reporter name allowed");
+
+        // Test 15
+        await resetData();
+
+        await assertFails(
+            reportIssue(employee, "employee789", {
+                createdByName: "Fake Name"
+            })
+        );
+
+        console.log("PASS 15: Fabricated reporter name denied");
+
+        // Test 16
+        await resetData();
+
+        await testEnv.withSecurityRulesDisabled(async context => {
+            await setDoc(
+                doc(context.firestore(), "users", "employee789"),
+                {}
+            );
+        });
+
+        await assertFails(
+            reportIssue(employee, "employee789")
+        );
+
+        console.log("PASS 16: Missing profile name denied");
+
         console.log(
-            "\nALL 10 ISSUE REPORTED SECURITY TESTS PASSED"
+            "\nALL 16 ISSUE REPORTED SECURITY TESTS PASSED"
         );
 
     } finally {

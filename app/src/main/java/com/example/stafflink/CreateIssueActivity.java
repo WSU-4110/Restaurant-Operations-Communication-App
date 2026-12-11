@@ -105,8 +105,47 @@ public class CreateIssueActivity extends AppCompatActivity {
     private void saveIssue(String title, String description,
                            String category, String creatorId) {
 
-        ProfileName.load(db, creatorId, name ->
-                writeIssue(title, description, category, creatorId, name));
+        db.collection("users")
+                .document(creatorId)
+                .get()
+                .addOnSuccessListener(profile -> {
+
+                    String first = profile.getString("firstName");
+                    String last = profile.getString("lastName");
+
+                    if (first == null || last == null
+                            || first.trim().isEmpty()
+                            || last.trim().isEmpty()) {
+
+                        createIssueButton.setEnabled(true);
+
+                        Toast.makeText(this,
+                                "Your profile name is missing.",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+
+                    String name = first + " " + last;
+
+                    if (name.length() > 100) {
+                        createIssueButton.setEnabled(true);
+
+                        Toast.makeText(this,
+                                "Your profile name exceeds 100 characters.",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+
+                    writeIssue(title, description, category,
+                            creatorId, name);
+                })
+                .addOnFailureListener(error -> {
+                    createIssueButton.setEnabled(true);
+
+                    Toast.makeText(this,
+                            "Could not load your profile. Please try again.",
+                            Toast.LENGTH_LONG).show();
+                });
     }
 
     private void writeIssue(String title, String description,

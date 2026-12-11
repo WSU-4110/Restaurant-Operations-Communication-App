@@ -378,14 +378,55 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
           && request.resource.data.description.size() > 0
           && request.resource.data.description.size() <= 2000
           && request.resource.data.category is string
-          && request.resource.data.category.size() > 0
-          && request.resource.data.category.size() <= 100
+          && request.resource.data.category in [
+              'Equipment',
+              'Safety',
+              'Maintenance',
+              'Sanitation',
+              'Customer Incident',
+              'Other'
+          ]
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdByName is string
           && request.resource.data.createdByName.size() > 0
           && request.resource.data.createdByName.size() <= 100
+          && hasValidReporterName()
           && request.resource.data.status == 'open'
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && hasRequiredIssueNotification();
+
+      function hasValidReporterName() {
+        let profile = get(
+            /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data;
+
+        return profile.firstName is string
+            && profile.lastName is string
+            && request.resource.data.createdByName
+                == profile.firstName + ' ' + profile.lastName;
+      }
+
+      function hasRequiredIssueNotification() {
+        let notificationId = 'issue_reported_' + issueId;
+        let notificationPath = /databases/$(database)/documents/organizations/$(organizationId)/notifications/$(notificationId);
+        let n = getAfter(notificationPath).data;
+
+        return !exists(notificationPath)
+            && existsAfter(notificationPath)
+            && n.keys().hasOnly([
+                'recipientId', 'senderId', 'message',
+                'type', 'read', 'createdAt', 'issueId'
+            ])
+            && n.issueId == issueId
+            && n.senderId == request.auth.uid
+            && n.recipientId == get(
+                /databases/$(database)/documents/organizations/$(organizationId)
+            ).data.ownerId
+            && n.message == 'New issue reported: ' + request.resource.data.title
+            && n.type == 'ISSUE'
+            && n.read == false
+            && n.createdAt == request.time;
+      }
 
   allow update: if isOrgAdmin(organizationId)
       && resource.data.status == 'open'

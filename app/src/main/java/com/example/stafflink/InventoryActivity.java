@@ -30,7 +30,8 @@ public class InventoryActivity extends AppCompatActivity {
 
     private CollectionReference inventoryReference;
     private ListenerRegistration inventoryListener;
-
+    private static final int PAGE_SIZE = 20;
+    private int inventoryLimit = PAGE_SIZE;
     private LinearLayout addItemForm;
     private LinearLayout inventoryItemsContainer;
 
@@ -205,13 +206,22 @@ public class InventoryActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        loadInventory();
+    }
 
+    private void loadInventory() {
         if (inventoryReference == null) {
             return;
         }
 
+        if (inventoryListener != null) {
+            inventoryListener.remove();
+            inventoryListener = null;
+        }
+
         inventoryListener = inventoryReference
                 .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(inventoryLimit + 1)
                 .addSnapshotListener((snapshot, error) -> {
 
                     inventoryItemsContainer.removeAllViews();
@@ -227,8 +237,16 @@ public class InventoryActivity extends AppCompatActivity {
                         return;
                     }
 
+                    int displayedCount = 0;
+
                     for (DocumentSnapshot document :
                             snapshot.getDocuments()) {
+
+                        if (displayedCount >= inventoryLimit) {
+                            break;
+                        }
+
+                        displayedCount++;
 
                         String name = document.getString("name");
                         String category =
@@ -247,7 +265,7 @@ public class InventoryActivity extends AppCompatActivity {
                         itemView.setText(
                                 name
                                         + "\nQuantity: "
-                                        + (quantity == null ? 0 : quantity)
+                                        + (quantity == null ? "Unavailable" : quantity.toString())
                                         + "\nCategory: "
                                         + (category == null ? "" : category)
                                         + "\nDescription: "
@@ -270,6 +288,17 @@ public class InventoryActivity extends AppCompatActivity {
 
                         inventoryItemsContainer.addView(
                                 itemView, params);
+                    }
+                    if (snapshot.size() > inventoryLimit) {
+                        Button loadMoreButton = new Button(this);
+                        loadMoreButton.setText("Load More");
+
+                        loadMoreButton.setOnClickListener(v -> {
+                            inventoryLimit += PAGE_SIZE;
+                            loadInventory();
+                        });
+
+                        inventoryItemsContainer.addView(loadMoreButton);
                     }
                 });
     }
