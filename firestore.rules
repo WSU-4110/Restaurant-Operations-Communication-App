@@ -483,6 +483,7 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
           && request.resource.data.name.size() <= 100
           && request.resource.data.quantity is int
           && request.resource.data.quantity >= 0
+          && request.resource.data.quantity <= 10000
           && request.resource.data.category is string
           && request.resource.data.category.size() > 0
           && request.resource.data.category.size() <= 100

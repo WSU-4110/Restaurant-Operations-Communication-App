@@ -38,6 +38,33 @@ public class InventoryActivity extends AppCompatActivity {
     private EditText descriptionInput;
 
     private Button saveButton;
+    private com.google.android.gms.tasks.Task<?> pendingSave;
+    private void observePendingSave() {
+        if (pendingSave == null) return;
+
+        saveButton.setEnabled(false);
+
+        pendingSave.addOnCompleteListener(this, task -> {
+            pendingSave = null;
+            saveButton.setEnabled(true);
+
+            if (task.isSuccessful()) {
+                nameInput.setText("");
+                quantityInput.setText("");
+                categoryInput.setText("");
+                descriptionInput.setText("");
+                addItemForm.setVisibility(View.GONE);
+
+                Toast.makeText(this,
+                        "Inventory item added successfully",
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this,
+                        "Couldn't save the item. Please try again.",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -102,8 +129,23 @@ public class InventoryActivity extends AppCompatActivity {
             return;
         }
 
+        if (name.length() > 100) {
+            nameInput.setError("Maximum 100 characters");
+            return;
+        }
+
         if (category.isEmpty()) {
             categoryInput.setError("Enter category");
+            return;
+        }
+
+        if (category.length() > 100) {
+            categoryInput.setError("Maximum 100 characters");
+            return;
+        }
+
+        if (description.length() > 2000) {
+            descriptionInput.setError("Maximum 2000 characters");
             return;
         }
 
@@ -111,10 +153,12 @@ public class InventoryActivity extends AppCompatActivity {
 
         try {
             quantity = Long.parseLong(quantityText);
-            if (quantity < 0) {
-                quantityInput.setError("Enter 0 or more");
+
+            if (quantity < 0 || quantity > 10000) {
+                quantityInput.setError("Enter a quantity between 0 and 10000");
                 return;
             }
+
         } catch (NumberFormatException e) {
             quantityInput.setError("Enter a valid quantity");
             return;
@@ -141,28 +185,8 @@ public class InventoryActivity extends AppCompatActivity {
 
         saveButton.setEnabled(false);
 
-        inventoryReference.add(item)
-                .addOnSuccessListener(document -> {
-                    saveButton.setEnabled(true);
-
-                    nameInput.setText("");
-                    quantityInput.setText("");
-                    categoryInput.setText("");
-                    descriptionInput.setText("");
-
-                    addItemForm.setVisibility(View.GONE);
-
-                    Toast.makeText(this,
-                            "Inventory item added successfully",
-                            Toast.LENGTH_SHORT).show();
-                })
-                .addOnFailureListener(error -> {
-                    saveButton.setEnabled(true);
-
-                    Toast.makeText(this,
-                            "Failed: " + error.getMessage(),
-                            Toast.LENGTH_LONG).show();
-                });
+        pendingSave = inventoryReference.add(item);
+        observePendingSave();
     }
 
     @Override
@@ -172,18 +196,18 @@ public class InventoryActivity extends AppCompatActivity {
         if (inventoryReference == null) {
             return;
         }
+observePendingSave();
 
         inventoryListener = inventoryReference
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .addSnapshotListener((snapshot, error) -> {
 
-                    inventoryItemsContainer.removeAllViews();
-
                     if (error != null) {
-                        showMessage("Cannot load inventory: "
-                                + error.getMessage());
+                        showMessage("Couldn't load inventory. Please try again.");
                         return;
                     }
+
+                    inventoryItemsContainer.removeAllViews();
 
                     if (snapshot == null || snapshot.isEmpty()) {
                         showMessage("No inventory items yet.");
@@ -219,7 +243,8 @@ public class InventoryActivity extends AppCompatActivity {
 
                         itemView.setTextSize(16);
                         itemView.setTextColor(Color.BLACK);
-                        itemView.setPadding(24, 24, 24, 24);
+                        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
+                        itemView.setPadding(padding, padding, padding, padding);
                         itemView.setBackgroundColor(
                                 Color.rgb(240, 248, 247));
 
@@ -229,7 +254,7 @@ public class InventoryActivity extends AppCompatActivity {
                                         LinearLayout.LayoutParams.WRAP_CONTENT
                                 );
 
-                        params.bottomMargin = 16;
+                        params.bottomMargin = Math.round(16 * getResources().getDisplayMetrics().density);
 
                         inventoryItemsContainer.addView(
                                 itemView, params);
