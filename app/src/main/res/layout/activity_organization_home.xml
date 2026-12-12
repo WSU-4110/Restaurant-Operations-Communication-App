@@ -125,7 +125,7 @@
                     android:layout_marginTop="16dp"
                     android:background="@drawable/organization_button_background"
                     android:visibility="gone"
-                    android:text="Manage Roles"
+                    android:text="Manage Members and Roles"
                     android:textAllCaps="false"
                     android:textColor="@android:color/black"
                     android:textSize="20sp"

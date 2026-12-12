@@ -15,63 +15,30 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 public class ManageRolesActivity extends AppCompatActivity {
-
-    private FirebaseFirestore db;
     private String organizationId;
     private String ownerId;
     private String userId;
     private boolean currentUserIsOwner;
+
+    private RoleManagementFacade roleFacade;
+    private MemberRemovalFacade removalFacade;
 
     private LinearLayout rolesContainer;
     private LinearLayout membersContainer;
     private TextView statusText;
     private Button createRoleButton;
 
-    private final List<RoleItem> roles = new ArrayList<>();
-    private final List<MemberItem> members = new ArrayList<>();
-
-    private static class RoleItem {
-        final String id;
-        final String name;
-        final boolean viewChat;
-        final boolean sendChat;
-
-        RoleItem(String id, String name, boolean viewChat, boolean sendChat) {
-            this.id = id;
-            this.name = name;
-            this.viewChat = viewChat;
-            this.sendChat = sendChat;
-        }
-    }
-
-    private static class MemberItem {
-        final String uid;
-        final String membershipType;
-        final List<String> roleIds;
-        final String displayName;
-
-        MemberItem(String uid, String membershipType, List<String> roleIds,
-                   String displayName) {
-            this.uid = uid;
-            this.membershipType = membershipType;
-            this.roleIds = roleIds;
-            this.displayName = displayName;
-        }
-    }
+    private final List<RoleRepository.RoleRecord> roles = new ArrayList<>();
+    private final List<MembershipRepository.MemberRecord> members = new ArrayList<>();
+    private final Set<String> pendingRemovals = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,7 +54,12 @@ public class ManageRolesActivity extends AppCompatActivity {
         }
 
         userId = user.getUid();
-        db = FirebaseFirestore.getInstance();
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        OrganizationPermissionService access = new OrganizationPermissionService(db);
+        MembershipRepository membersRepo = new MembershipRepository(db);
+        roleFacade = new RoleManagementFacade(access, new RoleRepository(db), membersRepo);
+        removalFacade = new MemberRemovalFacade(access, membersRepo);
+
         rolesContainer = findViewById(R.id.rolesContainer);
         membersContainer = findViewById(R.id.membersContainer);
         statusText = findViewById(R.id.rolesStatusText);
@@ -99,131 +71,73 @@ public class ManageRolesActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (db != null) {
-            verifyAdminThenLoad();
-        }
+        if (roleFacade != null) verifyAdminThenLoad();
     }
 
     private void verifyAdminThenLoad() {
         statusText.setText("Checking organization permissions...");
         createRoleButton.setEnabled(false);
-        db.collection("organizations").document(organizationId).get()
-                .addOnSuccessListener(organization -> {
-                    if (!organization.exists()) {
-                        denyAccess("Organization not found");
-                        return;
-                    }
-                    ownerId = organization.getString("ownerId");
-                    currentUserIsOwner = userId.equals(ownerId);
-                    if (currentUserIsOwner) {
-                        loadForAdmin();
-                        return;
-                    }
-                    membersRef().document(userId).get()
-                            .addOnSuccessListener(myMembership -> {
-                                if (myMembership.exists()
-                                        && "manager".equals(myMembership.getString("role"))) {
-                                    loadForAdmin();
-                                } else {
-                                    denyAccess("Only owners and managers can manage roles");
-                                }
-                            })
-                            .addOnFailureListener(e -> denyAccess("Permission check failed: " + e.getMessage()));
-                })
-                .addOnFailureListener(e -> denyAccess("Organization lookup failed: " + e.getMessage()));
+        roleFacade.verifyAdmin(organizationId, userId, (admin, error) -> {
+            if (error != null) {
+                denyAccess(error.getMessage());
+                return;
+            }
+            ownerId = admin.ownerId;
+            currentUserIsOwner = admin.isOwner;
+            loadForAdmin();
+        });
     }
 
     private void loadForAdmin() {
         createRoleButton.setEnabled(true);
         statusText.setText(currentUserIsOwner
-                ? "Tap a role to edit it, or a member to assign roles and manager access."
-                : "Tap a role to edit it, or a member to assign job roles.");
+                ? "Manage job roles, member assignments, manager access, and organization membership."
+                : "Manage job roles and employee assignments, or remove employees.");
         loadRoles();
         loadMembers();
     }
 
     private void denyAccess(String reason) {
-        Toast.makeText(this, reason, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, reason == null ? "Access denied" : reason,
+                Toast.LENGTH_LONG).show();
         finish();
     }
 
-    private CollectionReference rolesRef() {
-        return db.collection("organizations").document(organizationId).collection("roles");
-    }
-
-    private CollectionReference membersRef() {
-        return db.collection("organizations").document(organizationId).collection("members");
-    }
-
     private void loadRoles() {
-        rolesRef().get().addOnSuccessListener(snapshot -> {
-            roles.clear();
-            for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                if (Boolean.TRUE.equals(doc.getBoolean("archived"))) {
-                    continue;
-                }
-                String name = doc.getString("name");
-                if (name == null || name.trim().isEmpty()) {
-                    continue;
-                }
-                Object rawPermissions = doc.get("permissions");
-                Map<?, ?> permissions = rawPermissions instanceof Map<?, ?>
-                        ? (Map<?, ?>) rawPermissions : null;
-                boolean view = readPermission(permissions, "viewChat", true);
-                boolean send = readPermission(permissions, "sendChat", true);
-                roles.add(new RoleItem(doc.getId(), name, view, send));
+        roleFacade.loadRoles(organizationId, (items, error) -> {
+            if (error != null) {
+                showError("Loading roles", error);
+                return;
             }
-            Collections.sort(roles, (a, b) -> a.name.compareToIgnoreCase(b.name));
+            roles.clear();
+            roles.addAll(items);
             renderRoles();
             renderMembers();
-        }).addOnFailureListener(e -> showError("Loading roles", e));
-    }
-
-    private boolean readPermission(Map<?, ?> values, String key, boolean fallback) {
-        if (values == null) {
-            return fallback;
-        }
-        Object value = values.get(key);
-        return value instanceof Boolean ? (Boolean) value : fallback;
+        });
     }
 
     private void loadMembers() {
-        membersRef().get().addOnSuccessListener(snapshot -> {
-            members.clear();
-            for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                List<String> ids = new ArrayList<>();
-                Object raw = doc.get("roleIds");
-                if (raw instanceof List<?>) {
-                    for (Object id : (List<?>) raw) {
-                        if (id instanceof String) {
-                            ids.add((String) id);
-                        }
-                    }
-                }
-                String name = doc.getString("displayName");
-                if (name == null || name.trim().isEmpty()) {
-                    String uid = doc.getId();
-                    name = "Member " + uid.substring(0, Math.min(uid.length(), 8));
-                }
-                members.add(new MemberItem(doc.getId(), doc.getString("role"), ids, name));
+        roleFacade.loadMembers(organizationId, (items, error) -> {
+            if (error != null) {
+                showError("Loading members", error);
+                return;
             }
-            Collections.sort(members, (a, b) -> a.displayName.compareToIgnoreCase(b.displayName));
+            members.clear();
+            members.addAll(items);
             renderMembers();
-        }).addOnFailureListener(e -> showError("Loading members", e));
+        });
     }
 
     private void renderRoles() {
         rolesContainer.removeAllViews();
-        if (roles.isEmpty()) {
-            addLabel(rolesContainer, "No job roles yet. Create a new role.");
-        }
-        for (RoleItem role : roles) {
-            Button roleButton = new Button(this);
-            roleButton.setAllCaps(false);
-            roleButton.setText(role.name + "\n" + (role.viewChat ? "Can view chat" : "Chat disabled")
+        if (roles.isEmpty()) addLabel(rolesContainer, "No job roles yet. Create a new role.");
+        for (RoleRepository.RoleRecord role : roles) {
+            Button button = new Button(this);
+            button.setAllCaps(false);
+            button.setText(role.name + "\n" + (role.viewChat ? "Can view chat" : "Chat disabled")
                     + " · " + (role.sendChat ? "Can send" : "Cannot send") + "\nTap to edit");
-            roleButton.setOnClickListener(v -> showRoleDialog(role));
-            rolesContainer.addView(roleButton);
+            button.setOnClickListener(v -> showRoleDialog(role));
+            rolesContainer.addView(button);
         }
     }
 
@@ -233,7 +147,7 @@ public class ManageRolesActivity extends AppCompatActivity {
             addLabel(membersContainer, "No members found.");
             return;
         }
-        for (MemberItem member : members) {
+        for (MembershipRepository.MemberRecord member : members) {
             boolean isOwner = member.uid.equals(ownerId);
             boolean isManager = "manager".equals(member.membershipType);
             Button button = new Button(this);
@@ -242,7 +156,7 @@ public class ManageRolesActivity extends AppCompatActivity {
                     + (isOwner ? " (Owner)" : (isManager ? " (Manager)" : ""))
                     + "\nAssigned roles: " + roleNames(member.roleIds)
                     + (isOwner ? "" : "\nTap to manage"));
-            button.setEnabled(!isOwner);
+            button.setEnabled(!isOwner && !pendingRemovals.contains(member.uid));
             button.setOnClickListener(v -> showMemberDialog(member));
             membersContainer.addView(button);
         }
@@ -251,7 +165,7 @@ public class ManageRolesActivity extends AppCompatActivity {
     private String roleNames(List<String> ids) {
         List<String> names = new ArrayList<>();
         for (String id : ids) {
-            for (RoleItem role : roles) {
+            for (RoleRepository.RoleRecord role : roles) {
                 if (role.id.equals(id)) {
                     names.add(role.name);
                     break;
@@ -288,34 +202,13 @@ public class ManageRolesActivity extends AppCompatActivity {
         return layout;
     }
 
-    private Map<String, Object> permissions(boolean viewChat, boolean sendChat) {
-        Map<String, Object> data = new HashMap<>();
-        data.put("viewChat", viewChat);
-        data.put("sendChat", sendChat);
-        return data;
-    }
-
-    private boolean duplicateName(String proposedName, String excludingId) {
-        if (proposedName.equalsIgnoreCase("owner") || proposedName.equalsIgnoreCase("manager")) {
-            return true;
-        }
-        for (RoleItem other : roles) {
-            if (!other.id.equals(excludingId) && other.name.equalsIgnoreCase(proposedName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void showRoleDialog(RoleItem existing) {
+    private void showRoleDialog(RoleRepository.RoleRecord existing) {
         LinearLayout form = formContainer();
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setHint("Role name (e.g., Server)");
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
-        if (existing != null) {
-            name.setText(existing.name);
-        }
+        if (existing != null) name.setText(existing.name);
         form.addView(name);
 
         CheckBox viewChat = new CheckBox(this);
@@ -330,9 +223,7 @@ public class ManageRolesActivity extends AppCompatActivity {
         form.addView(sendChat);
 
         viewChat.setOnCheckedChangeListener((button, checked) -> {
-            if (!checked) {
-                sendChat.setChecked(false);
-            }
+            if (!checked) sendChat.setChecked(false);
             sendChat.setEnabled(checked);
         });
 
@@ -350,86 +241,60 @@ public class ManageRolesActivity extends AppCompatActivity {
         if (existing != null) {
             builder.setNeutralButton("Archive", (dialog, which) -> confirmArchive(existing));
         }
-
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(unused -> {
-            Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            saveButton.setOnClickListener(v -> {
-                String newName = name.getText().toString().trim().replaceAll("\\s+", " ");
-                if (newName.isEmpty()) {
-                    name.setError("Enter a name");
-                    return;
-                }
-                if (duplicateName(newName, existing == null ? "" : existing.id)) {
-                    name.setError("Role name already exists or is reserved");
-                    return;
-                }
-                saveButton.setEnabled(false);
-                Map<String, Object> newPermissions = permissions(viewChat.isChecked(),
-                        viewChat.isChecked() && sendChat.isChecked());
+            Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            save.setOnClickListener(v -> {
+                save.setEnabled(false);
+                String requested = name.getText().toString();
+                OperationCallback<Void> callback = (result, error) -> {
+                    if (error == null) {
+                        dialog.dismiss();
+                        Toast.makeText(this, existing == null ? "Role created" : "Role updated",
+                                Toast.LENGTH_SHORT).show();
+                        loadRoles();
+                    } else {
+                        save.setEnabled(true);
+                        if (error instanceof IllegalArgumentException) {
+                            name.setError(error.getMessage());
+                        } else {
+                            showError(existing == null ? "Creating role" : "Saving role", error);
+                        }
+                    }
+                };
                 if (existing == null) {
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("name", newName);
-                    data.put("createdBy", userId);
-                    data.put("createdAt", FieldValue.serverTimestamp());
-                    data.put("archived", false);
-                    data.put("permissions", newPermissions);
-                    rolesRef().add(data)
-                            .addOnSuccessListener(reference -> {
-                                dialog.dismiss();
-                                Toast.makeText(this, "Role created", Toast.LENGTH_SHORT).show();
-                                loadRoles();
-                            })
-                            .addOnFailureListener(e -> {
-                                saveButton.setEnabled(true);
-                                showError("Creating role", e);
-                            });
+                    roleFacade.createRole(organizationId, userId, requested,
+                            viewChat.isChecked(), sendChat.isChecked(), callback);
                 } else {
-                    Map<String, Object> updates = new HashMap<>();
-                    updates.put("name", newName);
-                    updates.put("permissions", newPermissions);
-                    updates.put("updatedAt", FieldValue.serverTimestamp());
-                    rolesRef().document(existing.id).update(updates)
-                            .addOnSuccessListener(unused2 -> {
-                                dialog.dismiss();
-                                Toast.makeText(this, "Role updated", Toast.LENGTH_SHORT).show();
-                                loadRoles();
-                            })
-                            .addOnFailureListener(e -> {
-                                saveButton.setEnabled(true);
-                                showError("Saving role", e);
-                            });
+                    roleFacade.editRole(organizationId, userId, existing.id, requested,
+                            viewChat.isChecked(), sendChat.isChecked(), callback);
                 }
             });
         });
         dialog.show();
     }
 
-    private void confirmArchive(RoleItem role) {
+    private void confirmArchive(RoleRepository.RoleRecord role) {
         new AlertDialog.Builder(this)
                 .setTitle("Archive " + role.name + "?")
                 .setMessage("The role will disappear from active lists and members will lose "
                         + "access to its chat. Existing role IDs and any chat history "
                         + "will be retained in Firestore.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Archive", (dialog, which) -> {
-                    Map<String, Object> updates = new HashMap<>();
-                    updates.put("archived", true);
-                    updates.put("archivedAt", FieldValue.serverTimestamp());
-                    updates.put("updatedAt", FieldValue.serverTimestamp());
-                    rolesRef().document(role.id).update(updates)
-                            .addOnSuccessListener(unused -> {
+                .setPositiveButton("Archive", (dialog, which) ->
+                        roleFacade.archiveRole(organizationId, userId, role.id, (result, error) -> {
+                            if (error != null) showError("Archiving role", error);
+                            else {
                                 Toast.makeText(this, "Role archived", Toast.LENGTH_SHORT).show();
                                 loadRoles();
-                            })
-                            .addOnFailureListener(e -> showError("Archiving role", e));
-                }).show();
+                            }
+                        }))
+                .show();
     }
 
-    private void showMemberDialog(MemberItem member) {
-        if (member.uid.equals(ownerId)) {
-            return;
-        }
+    private void showMemberDialog(MembershipRepository.MemberRecord member) {
+        if (member.uid.equals(ownerId)) return;
+
         LinearLayout form = formContainer();
         TextView hint = new TextView(this);
         hint.setText("Assign job roles to " + member.displayName);
@@ -439,7 +304,7 @@ public class ManageRolesActivity extends AppCompatActivity {
 
         Set<String> selectedIds = new HashSet<>(member.roleIds);
         List<CheckBox> roleBoxes = new ArrayList<>();
-        for (RoleItem role : roles) {
+        for (RoleRepository.RoleRecord role : roles) {
             CheckBox choice = new CheckBox(this);
             choice.setText(role.name);
             choice.setTag(role.id);
@@ -447,9 +312,7 @@ public class ManageRolesActivity extends AppCompatActivity {
             form.addView(choice);
             roleBoxes.add(choice);
         }
-        if (roles.isEmpty()) {
-            addLabel(form, "No active job roles yet.");
-        }
+        if (roles.isEmpty()) addLabel(form, "No active job roles yet.");
 
         CheckBox managerBox = new CheckBox(this);
         managerBox.setText("Manager: access all chats, join code, and role management");
@@ -461,45 +324,79 @@ public class ManageRolesActivity extends AppCompatActivity {
             addLabel(form, "Only the organization owner can grant or remove Manager access.");
         }
 
-        new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Manage " + member.displayName)
                 .setView(scrollForm(form))
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (dialog, which) -> {
-                    Set<String> activeIds = new HashSet<>();
-                    for (RoleItem role : roles) {
-                        activeIds.add(role.id);
-                    }
-                    List<String> updated = new ArrayList<>();
-                    for (String id : member.roleIds) {
-                        if (!activeIds.contains(id) && !updated.contains(id)) {
-                            updated.add(id);
-                        }
-                    }
-                    for (CheckBox box : roleBoxes) {
-                        if (box.isChecked()) {
-                            updated.add((String) box.getTag());
-                        }
-                    }
-                    if (updated.size() > 20) {
-                        Toast.makeText(this, "A member can have at most 20 roles", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    Map<String, Object> updates = new HashMap<>();
-                    updates.put("roleIds", updated);
-                    if (currentUserIsOwner) {
-                        updates.put("role", managerBox.isChecked() ? "manager" : "employee");
-                    }
-                    membersRef().document(member.uid).update(updates)
-                            .addOnSuccessListener(unused -> {
+                .setPositiveButton("Save", null);
+        if (canShowRemoveMember(member)) {
+            builder.setNeutralButton("Remove Member",
+                    (dialog, which) -> confirmRemoveMember(member));
+        }
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(unused -> {
+            Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            save.setOnClickListener(v -> {
+                List<String> selectedActiveIds = new ArrayList<>();
+                for (CheckBox box : roleBoxes) {
+                    if (box.isChecked()) selectedActiveIds.add((String) box.getTag());
+                }
+                save.setEnabled(false);
+                roleFacade.saveMemberRoles(organizationId, userId, member.uid,
+                        selectedActiveIds, managerBox.isChecked(), (result, error) -> {
+                            save.setEnabled(true);
+                            if (error != null) showError("Saving member roles", error);
+                            else {
+                                dialog.dismiss();
                                 Toast.makeText(this, "Member roles saved", Toast.LENGTH_SHORT).show();
                                 loadMembers();
-                            })
-                            .addOnFailureListener(e -> showError("Saving member roles", e));
-                }).show();
+                            }
+                        });
+            });
+        });
+        dialog.show();
     }
 
-    private void showError(String action, Exception e) {
-        Toast.makeText(this, action + " failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+    private boolean canShowRemoveMember(MembershipRepository.MemberRecord member) {
+        if (pendingRemovals.contains(member.uid)) return false;
+        if (member.uid.equals(ownerId) || member.uid.equals(userId)) return false;
+        return currentUserIsOwner || "employee".equals(member.membershipType);
+    }
+
+    private void confirmRemoveMember(MembershipRepository.MemberRecord member) {
+        if (!canShowRemoveMember(member)) {
+            Toast.makeText(this, "You cannot remove this member", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Remove " + member.displayName + "?")
+                .setMessage("This removes " + member.displayName
+                        + " from this organization and revokes access to its chats and tasks. "
+                        + "Their account and existing message/task history will remain.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    if (!pendingRemovals.add(member.uid)) return;
+                    renderMembers();
+                    removalFacade.removeMember(organizationId, userId, member.uid,
+                            (result, error) -> {
+                                pendingRemovals.remove(member.uid);
+                                if (error != null) {
+                                    renderMembers();
+                                    showError("Removing member", error);
+                                } else {
+                                    members.removeIf(item -> member.uid.equals(item.uid));
+                                    renderMembers();
+                                    Toast.makeText(this, member.displayName
+                                            + " removed from organization", Toast.LENGTH_SHORT).show();
+                                    loadMembers();
+                                }
+                            });
+                })
+                .show();
+    }
+
+    private void showError(String action, Exception error) {
+        Toast.makeText(this, action + " failed: " + error.getMessage(),
+                Toast.LENGTH_LONG).show();
     }
 }
