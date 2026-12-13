@@ -138,9 +138,9 @@
                     android:layout_marginTop="16dp"
                     android:background="@drawable/organization_button_background"
                     android:visibility="gone"
-                    android:text="Leave Organization"
+                    android:text="@string/leave_organization"
                     android:textAllCaps="false"
-                    android:textColor="#B3261E"
+                    android:textColor="@color/leave_red"
                     android:textSize="20sp"
                     app:backgroundTint="@null" />
 

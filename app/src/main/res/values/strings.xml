@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">StaffLink</string>
+    <string name="leave_organization">Leave Organization</string>
 </resources>

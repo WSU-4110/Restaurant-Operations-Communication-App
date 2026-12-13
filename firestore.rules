@@ -392,12 +392,12 @@ match /organizations/{organizationId}/inventory/{itemId} {
         'description', 'createdBy', 'createdAt'
       ])
       && request.resource.data.name is string
-      && request.resource.data.name.size() > 0
+      && request.resource.data.name.trim().size() > 0
       && request.resource.data.name.size() <= 100
       && request.resource.data.quantity is int
       && request.resource.data.quantity >= 0
       && request.resource.data.category is string
-      && request.resource.data.category.size() > 0
+      && request.resource.data.category.trim().size() > 0
       && request.resource.data.category.size() <= 100
       && request.resource.data.description is string
       && request.resource.data.description.size() <= 2000

@@ -312,7 +312,7 @@ public class OrganizationHomeActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Leave " + organizationName + "?")
                 .setMessage("You will lose access to its roles, tasks and chats. "
-                        + "To come back, you will need a new join code.")
+                        + "To come back, you will need a valid join code.")
                 .setPositiveButton("Leave", (dialog, which) -> leaveOrganization())
                 .setNegativeButton("Cancel", null)
                 .show();

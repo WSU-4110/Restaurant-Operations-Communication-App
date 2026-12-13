@@ -19,7 +19,7 @@ public final class OrganizationLeavePolicy {
         if (uid.equals(ownerId) || "owner".equals(membershipRole)) {
             return Result.OWNER_CANNOT_LEAVE;
         }
-        if (membershipRole == null) {
+        if (membershipRole == null || membershipRole.trim().isEmpty()) {
             return Result.NOT_A_MEMBER;
         }
         return Result.ALLOWED;
