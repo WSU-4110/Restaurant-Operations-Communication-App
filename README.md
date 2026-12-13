@@ -14,6 +14,8 @@ Restaurant operations depend on quick communication and clear task ownership acr
 - Create an organization and receive a join code to invite coworkers.
 - Join an existing organization using its join code.
 - View and switch between organizations associated with an account.
+- Generate a new join code; the old code stops working, and members who already joined stay in the organization.
+- Leave an organization (every member except the owner).
 
 ### Communication
 
@@ -30,6 +32,7 @@ Restaurant operations depend on quick communication and clear task ownership acr
 - Assign multiple job roles to an employee.
 - Allow organization owners to grant or remove **Manager** status.
 - Allow owners and managers to manage job roles and member assignments; only owners can change Manager status.
+- Remove members from an organization: owners can remove managers and employees; managers can remove employees only.
 
 ### Role-based tasks
 
@@ -38,13 +41,31 @@ Restaurant operations depend on quick communication and clear task ownership acr
 - View tasks within the relevant role, sorted by priority.
 - Open task details and mark tasks as completed.
 - View recent completed tasks with completion information (completed tasks appear in the list for up to 24 hours after completion).
+- Comment on tasks.
+
+### Issues
+
+- Report an issue with a title, description, and category (Equipment, Safety, Maintenance, Sanitation, Customer Incident, or Other).
+- View reported issues and filter them by **All**, **Open**, or **Resolved**.
+- Open an issue to see its details and comments; owners and managers can mark it as resolved.
+
+### Inventory
+
+- Add inventory items with a name, quantity, category, and optional description.
+- View the organization's inventory list.
+
+### Notifications
+
+- Receive in-app notifications when a task is assigned or completed, when an issue is reported or resolved, and when an item is added with low stock (5 or fewer).
+- See the number of unread notifications on the organization home screen, with the newest notifications shown first.
+- Mark notifications as read.
 
 ## Organization access levels
 
 | Access level | Capabilities |
 | --- | --- |
-| **Owner** | Creates the organization; manages job roles, assignments, and manager status; accesses active role chats and join code. |
-| **Manager** | Manages job roles and employee role assignments; accesses active role chats and join code; cannot grant or remove Manager status. |
+| **Owner** | Creates the organization; manages job roles, assignments, and manager status; removes members; accesses active role chats and join code. |
+| **Manager** | Manages job roles and employee role assignments; removes employees; accesses active role chats and join code; cannot grant or remove Manager status. |
 | **Employee** | Participates in General Chat; uses role chats and role-based tasks according to assigned roles and applicable permissions. |
 
 **Job roles** (such as Server or Bartender) are distinct from the administrative **Owner**, **Manager**, and **Employee** access levels.
@@ -90,19 +111,30 @@ These accounts belong to an existing test organization and are intended for deve
 
 ```text
 Restaurant-Operations-Communication-App/
+├── .github/workflows/ci.yml                  # CI: builds the app and runs the unit tests
 ├── app/
 │   ├── src/main/java/com/example/stafflink/  # Android activities and app logic
 │   ├── src/main/res/                         # Layouts and Android resources
+│   ├── src/test/java/com/example/stafflink/  # JUnit unit tests
 │   ├── src/main/AndroidManifest.xml
 │   ├── build.gradle.kts
 │   └── google-services.json                  # Firebase Android client configuration
 ├── gradle/                                   # Wrapper and dependency version catalog
 ├── build.gradle.kts                          # Root build configuration
 ├── settings.gradle.kts
+├── docs/                                     # Class diagrams, sprint docs, and retrospectives
+├── firebase-tests/                           # Firestore rules tests (need the Firebase emulator)
+├── firebase.json                             # Firebase emulator configuration
 ├── firestore.rules                           # Firestore rules source
 ├── README.md
 └── installation.md
 ```
+
+## Testing
+
+- **Unit tests:** JUnit tests in `app/src/test`. Run them from the project root with `.\gradlew test` (Windows) or `./gradlew test` (macOS/Linux).
+- **Continuous integration:** GitHub Actions runs the unit tests on every push to `main` and on every pull request, and lists each test and the total in the **Unit tests** step.
+- **Firestore rules tests:** the tests in `firebase-tests/` check the security rules and need the Firebase emulator running, so they are not run by CI.
 
 ## Contributors
 
