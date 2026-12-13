@@ -13,6 +13,7 @@ public class Issue {
     private final String createdByName;
     private final Date createdAt;
     private final String status;
+    private final String resolvedBy;
     private final String resolvedByName;
     private final Date resolvedAt;
     private Issue(Builder builder) {
@@ -24,6 +25,7 @@ public class Issue {
         this.createdByName = builder.createdByName;
         this.createdAt = builder.createdAt;
         this.status = builder.status;
+        this.resolvedBy = builder.resolvedBy;
         this.resolvedByName = builder.resolvedByName;
         this.resolvedAt = builder.resolvedAt;
     }
@@ -38,6 +40,7 @@ public class Issue {
                 .setCreatedAt(document.getDate("createdAt",
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE))
                 .setStatus(document.getString("status"))
+                .setResolvedBy(document.getString("resolvedBy"))
                 .setResolvedByName(document.getString("resolvedByName"))
                 .setResolvedAt(document.getDate("resolvedAt",
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE))
@@ -81,6 +84,7 @@ public class Issue {
     public String getStatus() {
         return status;
     }
+    public String getResolvedBy() { return resolvedBy; }
     public String getResolvedByName() {
         return resolvedByName;
     }
@@ -99,6 +103,7 @@ public class Issue {
         private String createdByName;
         private Date createdAt;
         private String status = "open";
+        private String resolvedBy;
         private String resolvedByName;
         private Date resolvedAt;
 
@@ -131,9 +136,15 @@ public class Issue {
             return this;
         }
         public Builder setStatus(String status) {
-            if (status != null) {
+            if ("open".equals(status) || "resolved".equals(status)) {
                 this.status = status;
+            } else {
+                this.status = "open";
             }
+            return this;
+        }
+        public Builder setResolvedBy(String resolvedBy) {
+            this.resolvedBy = resolvedBy;
             return this;
         }
         public Builder setResolvedByName(String resolvedByName) {
@@ -145,6 +156,15 @@ public class Issue {
             return this;
         }
         public Issue build() {
+            if (title == null || title.trim().isEmpty()) {
+                throw new IllegalArgumentException("Title is required");
+            }
+            if (description == null || description.trim().isEmpty()) {
+                throw new IllegalArgumentException("Description is required");
+            }
+            if (category == null || category.trim().isEmpty()) {
+                throw new IllegalArgumentException("Category is required");
+            }
             return new Issue(this);
         }
     }
