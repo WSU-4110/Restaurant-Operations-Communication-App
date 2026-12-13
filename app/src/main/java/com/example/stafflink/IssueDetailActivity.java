@@ -56,6 +56,7 @@ public class IssueDetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_issue_detail);
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.issueDetailMain), (v, insets) -> {

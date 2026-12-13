@@ -14,6 +14,10 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
 public class NotificationsActivity extends AppCompatActivity {
 
     private FirebaseNotificationService notificationService;
@@ -33,8 +37,7 @@ public class NotificationsActivity extends AppCompatActivity {
 
         unreadCount = findViewById(R.id.unreadCount);
 
-        Button backButton = findViewById(R.id.backButton);
-        backButton.setOnClickListener(v -> finish());
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         orgId = getIntent().getStringExtra("organizationId");
 
@@ -82,7 +85,20 @@ public class NotificationsActivity extends AppCompatActivity {
 
                     int count = 0;
 
-                    for (DocumentSnapshot document : snapshots) {
+                    List<DocumentSnapshot> documents = new ArrayList<>(snapshots.getDocuments());
+                    documents.sort((first, second) -> {
+                        Date firstDate = first.getDate("createdAt");
+                        Date secondDate = second.getDate("createdAt");
+                        if (firstDate == null) {
+                            return secondDate == null ? 0 : -1;
+                        }
+                        if (secondDate == null) {
+                            return 1;
+                        }
+                        return secondDate.compareTo(firstDate);
+                    });
+
+                    for (DocumentSnapshot document : documents) {
 
                         boolean read = Boolean.TRUE.equals(
                                 document.getBoolean("read"));

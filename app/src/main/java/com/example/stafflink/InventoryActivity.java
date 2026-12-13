@@ -1,7 +1,6 @@
 
 package com.example.stafflink;
 
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -117,6 +116,7 @@ public class InventoryActivity extends AppCompatActivity {
         });
 
         saveButton.setOnClickListener(v -> saveInventoryItem());
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
     }
 
     private void saveInventoryItem() {
@@ -297,12 +297,11 @@ public class InventoryActivity extends AppCompatActivity {
                                         + (description == null ? "" : description)
                         );
 
-                        itemView.setTextSize(16);
-                        itemView.setTextColor(Color.BLACK);
-                        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
+                        itemView.setTextSize(15);
+                        itemView.setTextColor(getColor(R.color.text_primary));
+                        int padding = Math.round(16 * getResources().getDisplayMetrics().density);
                         itemView.setPadding(padding, padding, padding, padding);
-                        itemView.setBackgroundColor(
-                                Color.rgb(240, 248, 247));
+                        itemView.setBackgroundResource(R.drawable.organization_button_background);
 
                         LinearLayout.LayoutParams params =
                                 new LinearLayout.LayoutParams(
@@ -310,7 +309,7 @@ public class InventoryActivity extends AppCompatActivity {
                                         LinearLayout.LayoutParams.WRAP_CONTENT
                                 );
 
-                        params.bottomMargin = Math.round(16 * getResources().getDisplayMetrics().density);
+                        params.bottomMargin = Math.round(10 * getResources().getDisplayMetrics().density);
 
                         inventoryItemsContainer.addView(
                                 itemView, params);
