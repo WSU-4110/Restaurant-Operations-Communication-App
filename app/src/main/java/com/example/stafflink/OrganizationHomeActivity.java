@@ -90,6 +90,21 @@ public class OrganizationHomeActivity extends AppCompatActivity {
 
         Button generalButton = findViewById(R.id.generalButton);
         generalButton.setOnClickListener(v -> openChat(null));
+
+        Button inventoryButton = findViewById(R.id.inventoryButton);
+        inventoryButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, InventoryActivity.class);
+            intent.putExtra("organizationId", organizationId);
+            startActivity(intent);
+        });
+
+
+        Button issuesButton = findViewById(R.id.issuesButton);
+        issuesButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, IssueListActivity.class);
+            intent.putExtra("organizationId", organizationId);
+            startActivity(intent);
+        });
     }
 
     private void syncMemberDisplayName() {
