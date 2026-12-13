@@ -1,9 +1,11 @@
 package com.example.stafflink;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,7 +38,7 @@ public class TaskDetailActivity extends AppCompatActivity {
     private String organizationId;
     private String roleId;
     private String taskId;
-    private Button postCommentButton;
+    private ImageButton postCommentButton;
     private EditText commentInput;
     private LinearLayout commentsContainer;
 
@@ -48,7 +50,9 @@ public class TaskDetailActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            Insets keyboard = insets.getInsets(WindowInsetsCompat.Type.ime());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right,
+                    Math.max(systemBars.bottom, keyboard.bottom));
             return insets;
         });
 
@@ -60,6 +64,11 @@ public class TaskDetailActivity extends AppCompatActivity {
             finish();
             return;
         }
+
+        String roleName = getIntent().getStringExtra("roleName");
+        TextView backLabel = findViewById(R.id.taskDetailBackLabel);
+        backLabel.setText(roleName == null ? "Tasks" : roleName + " tasks");
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         taskReference = FirebaseFirestore.getInstance()
                 .collection("organizations")
@@ -111,6 +120,7 @@ public class TaskDetailActivity extends AppCompatActivity {
     }
 
     private void loadComments() {
+        TextView commentsHeader = findViewById(R.id.taskCommentsHeader);
         commentsListener = taskReference.collection("comments")
                 .orderBy("createdAt", Query.Direction.ASCENDING)
                 .addSnapshotListener((snapshots, error) -> {
@@ -124,6 +134,16 @@ public class TaskDetailActivity extends AppCompatActivity {
                         return;
                     }
 
+                    commentsHeader.setText("Comments \u00B7 " + snapshots.size());
+                    if (snapshots.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No comments yet.");
+                        empty.setTextColor(getColor(R.color.text_secondary));
+                        empty.setTextSize(14);
+                        commentsContainer.addView(empty);
+                        return;
+                    }
+
                     for (DocumentSnapshot doc : snapshots.getDocuments()) {
                         String name = doc.getString("authorName");
                         String message = doc.getString("text");
@@ -134,13 +154,31 @@ public class TaskDetailActivity extends AppCompatActivity {
                             message = "";
                         }
 
-                        TextView commentView = new TextView(this);
-                        commentView.setText(name + "\n" + message);
-                        commentView.setTextSize(16);
-                        commentView.setPadding(12, 12, 12, 20);
+                        View commentView = getLayoutInflater().inflate(
+                                R.layout.item_comment, commentsContainer, false);
+                        TextView initialsView = commentView.findViewById(R.id.commentInitials);
+                        TextView authorView = commentView.findViewById(R.id.commentAuthor);
+                        TextView timeView = commentView.findViewById(R.id.commentTime);
+                        TextView textView = commentView.findViewById(R.id.commentText);
+                        initialsView.setText(initials(name));
+                        authorView.setText(name);
+                        timeView.setText(TaskListActivity.formatDate(doc.getDate("createdAt",
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)));
+                        textView.setText(message);
                         commentsContainer.addView(commentView);
                     }
                 });
+    }
+
+    private static String initials(String name) {
+        String[] parts = name.trim().split("\\s+");
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < parts.length && result.length() < 2; i++) {
+            if (!parts[i].isEmpty()) {
+                result.append(Character.toUpperCase(parts[i].charAt(0)));
+            }
+        }
+        return result.length() == 0 ? "?" : result.toString();
     }
 
     private void postComment() {
@@ -231,16 +269,24 @@ public class TaskDetailActivity extends AppCompatActivity {
         TextView priority = findViewById(R.id.taskDetailPriority);
         TextView status = findViewById(R.id.taskDetailStatus);
         TextView created = findViewById(R.id.taskDetailCreated);
+        TextView completed = findViewById(R.id.taskDetailCompleted);
         TextView description = findViewById(R.id.taskDetailDescription);
 
         title.setText(task.getTitle());
-        priority.setText("Priority: " + task.getPriority());
+        priority.setText(task.getPriority() + " priority");
+        TaskListActivity.stylePriorityChip(priority, task.getPriority());
+        status.setText(task.getState().getStatus());
 
         if (task.isCompleted()) {
-            status.setText("Completed by " + TaskListActivity.nameOrMember(task.getCompletedByName())
+            status.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.card_border)));
+            status.setTextColor(getColor(R.color.text_secondary));
+            completed.setText("Completed by " + TaskListActivity.nameOrMember(task.getCompletedByName())
                     + " on " + TaskListActivity.formatDate(task.getCompletedAt()));
+            completed.setVisibility(View.VISIBLE);
         } else {
-            status.setText(task.getState().getStatus());
+            status.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.stafflink_2)));
+            status.setTextColor(getColor(R.color.stafflink_1));
+            completed.setVisibility(View.GONE);
         }
 
         completeButton.setVisibility(task.isCompleted() ? View.GONE : View.VISIBLE);

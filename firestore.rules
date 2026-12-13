@@ -118,6 +118,7 @@ service cloud.firestore {
                       && request.auth.uid == userId
                       && request.resource.data.keys().hasAll(
                           ['role', 'joinedAt'])
+
                       && request.resource.data.keys().hasOnly(
                           ['role', 'joinedAt'])
                       && request.resource.data.role == 'employee'
@@ -241,6 +242,12 @@ service cloud.firestore {
 
         allow list: if isOrgAdmin(organizationId);
 
+        allow delete: if canRemoveMember(organizationId, userId)
+                      && resource.data.role != 'owner'
+                      && !existsAfter(
+                        /databases/$(database)/documents/users/$(userId)/organizations/$(organizationId)
+                      );
+
         allow update: if (
                         isOrgAdmin(organizationId)
                         && resource.data.get('role', '') != 'owner'
@@ -261,13 +268,6 @@ service cloud.firestore {
                         && request.resource.data.displayName is string
                         && request.resource.data.displayName.size() > 0
                         && request.resource.data.displayName.size() <= 100
-                      );
-
-
-        allow delete: if canRemoveMember(organizationId, userId)
-                      && resource.data.role != 'owner'
-                      && !existsAfter(
-                        /databases/$(database)/documents/users/$(userId)/organizations/$(organizationId)
                       );
       }
 
@@ -375,7 +375,6 @@ service cloud.firestore {
         && request.resource.data.senderName is string
         && request.resource.data.timestamp == request.time;
     }
-
 
 match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} {
     allow read: if canAccessRole(orgId, roleId);
@@ -515,8 +514,6 @@ match /organizations/{orgId}/roles/{roleId}/tasks/{taskId}/comments/{commentId} 
               }
             }
 
-
-
 // Inventory collection permissions
 match /organizations/{organizationId}/inventory/{inventoryId} {
 
@@ -595,6 +592,7 @@ match /organizations/{organizationId}/inventory/{inventoryId} {
           && n.read == false
           && n.createdAt == request.time;
       }
+
 
 function isValidIssueResolutionNotification() {
     let n = request.resource.data;
@@ -703,7 +701,7 @@ function isValidLowStockNotification() {
       allow create: if
           notificationId.matches('inventory_low_.*')
           && isValidLowStockNotification();
-      allow create: if isOrgAdmin(organizationId)
+          allow create: if isOrgAdmin(organizationId)
         && request.resource.data.keys().hasAll([
           'recipientId', 'senderId', 'message',
           'type', 'read', 'createdAt'
@@ -733,8 +731,6 @@ function isValidLowStockNotification() {
 
       allow delete: if isRecipient();
     }
-
-
 
     match /organizations/{organizationId}/inventory/{itemId} {
 
@@ -843,6 +839,7 @@ function isValidLowStockNotification() {
         allow update, delete: if false;
       }
     }
+
     match /joinCodes/{code} {
 
       allow create: if signedIn()

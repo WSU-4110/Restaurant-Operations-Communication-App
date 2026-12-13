@@ -6,64 +6,140 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/background"
+    android:orientation="vertical"
     tools:context=".RoleActivity">
 
-    <TextView
-        android:id="@+id/roleTitle"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="70dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="40dp"
-        android:text="Role"
-        android:textColor="@color/stafflink_1"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:textAlignment="center" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="24dp">
 
-    <Button
-        android:id="@+id/roleChatButton"
-        android:layout_width="match_parent"
-        android:layout_height="72dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="16dp"
-        android:text="Chat"
-        android:textSize="20sp"
-        android:textAllCaps="false"
-        android:textColor="@android:color/black"
-        android:background="@drawable/organization_button_background"
-        app:backgroundTint="@null" />
+        <ImageButton
+            android:id="@+id/backButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/text_primary" />
 
-    <Button
-        android:id="@+id/roleCreateTaskButton"
-        android:layout_width="match_parent"
-        android:layout_height="72dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="16dp"
-        android:text="Create Task"
-        android:textSize="20sp"
-        android:textAllCaps="false"
-        android:textColor="@android:color/black"
-        android:background="@drawable/organization_button_background"
-        app:backgroundTint="@null" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-    <Button
-        android:id="@+id/roleViewTasksButton"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.08"
+                android:text="Role"
+                android:textAllCaps="true"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/roleTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Role"
+                android:textColor="@color/text_primary"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="72dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="16dp"
-        android:text="View Tasks"
-        android:textSize="20sp"
-        android:textAllCaps="false"
-        android:textColor="@android:color/black"
-        android:background="@drawable/organization_button_background"
-        app:backgroundTint="@null" />
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="24dp">
+
+        <Button
+            android:id="@+id/roleChatButton"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:background="@drawable/button_primary"
+            android:gravity="start|center_vertical"
+            android:paddingStart="20dp"
+            android:text="Chat"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="17sp"
+            app:backgroundTint="@null"
+            app:icon="@drawable/ic_chat"
+            app:iconGravity="start"
+            app:iconPadding="16dp"
+            app:iconSize="24dp"
+            app:iconTint="@color/white" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Tasks"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/organization_button_background"
+            android:orientation="vertical"
+            android:padding="1dp">
+
+            <Button
+                android:id="@+id/roleViewTasksButton"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:paddingStart="20dp"
+                android:text="View tasks"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                app:backgroundTint="@null"
+                app:icon="@drawable/ic_list"
+                app:iconGravity="start"
+                app:iconPadding="16dp"
+                app:iconSize="22dp"
+                app:iconTint="@color/stafflink_1" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/divider" />
+
+            <Button
+                android:id="@+id/roleCreateTaskButton"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:paddingStart="20dp"
+                android:text="Create task"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                app:backgroundTint="@null"
+                app:icon="@drawable/ic_add"
+                app:iconGravity="start"
+                app:iconPadding="16dp"
+                app:iconSize="22dp"
+                app:iconTint="@color/stafflink_1" />
+        </LinearLayout>
+    </LinearLayout>
 
 </LinearLayout>

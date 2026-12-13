@@ -27,6 +27,7 @@ public class CreateIssueActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_create_issue);
+        findViewById(R.id.backButton).setOnClickListener(v -> finish());
 
         db = FirebaseFirestore.getInstance();
         organizationId = getIntent().getStringExtra("organizationId");
