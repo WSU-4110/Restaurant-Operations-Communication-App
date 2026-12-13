@@ -5,5 +5,6 @@
     <color name="background">#FFF0DB</color>
     <color name="stafflink_1">#298C80</color>
     <color name="stafflink_2">#EAF3F2</color>
+    <color name="leave_red">#B3261E</color>
 
 </resources>

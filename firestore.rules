@@ -106,6 +106,14 @@ service cloud.firestore {
 
       match /organizations/{organizationId} {
 
+        allow delete: if signedIn()
+                      && request.auth.uid == userId
+                      && get(
+                          /databases/$(database)/documents/organizations/$(organizationId)
+                      ).data.ownerId != userId
+                      && !existsAfter(
+                          /databases/$(database)/documents/organizations/$(organizationId)/members/$(userId)
+                      );
         allow create: if signedIn()
                       && request.auth.uid == userId
                       && request.resource.data.keys().hasAll(
@@ -123,7 +131,8 @@ service cloud.firestore {
 
         allow read: if signedIn()
                     && request.auth.uid == userId;
-      
+
+        // Require the organization membership to be deleted in the same batch.
         allow delete: if canRemoveMember(organizationId, userId)
                       && !existsAfter(
                         /databases/$(database)/documents/organizations/$(organizationId)/members/$(userId)
@@ -179,6 +188,15 @@ service cloud.firestore {
 
       match /members/{userId} {
 
+        allow delete: if signedIn()
+                      && request.auth.uid == userId
+                      && resource.data.role != 'owner'
+                      && get(
+                          /databases/$(database)/documents/organizations/$(organizationId)
+                      ).data.ownerId != userId
+                      && !existsAfter(
+                          /databases/$(database)/documents/users/$(userId)/organizations/$(organizationId)
+                      );
         allow create: if signedIn()
                       && request.auth.uid == userId
                       && (
@@ -244,7 +262,7 @@ service cloud.firestore {
                         && request.resource.data.displayName.size() > 0
                         && request.resource.data.displayName.size() <= 100
                       );
-      
+
 
         allow delete: if canRemoveMember(organizationId, userId)
                       && resource.data.role != 'owner'
@@ -516,12 +534,12 @@ match /organizations/{organizationId}/inventory/{inventoryId} {
             'description', 'createdBy', 'createdAt'
         ])
         && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
+        && request.resource.data.name.trim().size() > 0
         && request.resource.data.name.size() <= 100
         && request.resource.data.quantity is int
         && request.resource.data.quantity >= 0
         && request.resource.data.category is string
-        && request.resource.data.category.size() > 0
+        && request.resource.data.category.trim().size() > 0
         && request.resource.data.category.size() <= 100
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 2000
@@ -719,10 +737,10 @@ function isValidLowStockNotification() {
 
 
     match /organizations/{organizationId}/inventory/{itemId} {
-    
+
       allow read: if isMember(organizationId)
                   || isOwner(organizationId);
-    
+
       allow create: if (isMember(organizationId)
                       || isOwner(organizationId))
           && request.resource.data.keys().hasAll([
@@ -734,27 +752,27 @@ function isValidLowStockNotification() {
             'description', 'createdBy', 'createdAt'
           ])
           && request.resource.data.name is string
-          && request.resource.data.name.size() > 0
+          && request.resource.data.name.trim().size() > 0
           && request.resource.data.name.size() <= 100
           && request.resource.data.quantity is int
           && request.resource.data.quantity >= 0
           && request.resource.data.quantity <= 10000
           && request.resource.data.category is string
-          && request.resource.data.category.size() > 0
+          && request.resource.data.category.trim().size() > 0
           && request.resource.data.category.size() <= 100
           && request.resource.data.description is string
           && request.resource.data.description.size() <= 2000
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
-    
+
       allow update, delete: if false;
     }
 
     match /organizations/{organizationId}/issues/{issueId} {
-    
+
       allow read: if isMember(organizationId)
                   || isOwner(organizationId);
-    
+
       allow create: if (isMember(organizationId)
                         || isOwner(organizationId))
           && request.resource.data.keys().hasAll([
@@ -780,7 +798,7 @@ function isValidLowStockNotification() {
           && request.resource.data.createdByName.size() <= 100
           && request.resource.data.status == 'open'
           && request.resource.data.createdAt == request.time;
-    
+
       allow update: if isOrgAdmin(organizationId)
           && resource.data.status == 'open'
           && request.resource.data.diff(resource.data)
@@ -794,14 +812,14 @@ function isValidLowStockNotification() {
           && request.resource.data.resolvedByName.size() > 0
           && request.resource.data.resolvedByName.size() <= 100
           && request.resource.data.resolvedAt == request.time;
-    
+
       allow delete: if false;
-    
+
       match /comments/{commentId} {
-    
+
         allow read: if isMember(organizationId)
                     || isOwner(organizationId);
-    
+
         allow create: if (isMember(organizationId)
                           || isOwner(organizationId))
             && exists(
@@ -821,7 +839,7 @@ function isValidLowStockNotification() {
             && request.resource.data.text.size() > 0
             && request.resource.data.text.size() <= 1000
             && request.resource.data.createdAt == request.time;
-    
+
         allow update, delete: if false;
       }
     }
