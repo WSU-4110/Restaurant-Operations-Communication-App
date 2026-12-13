@@ -9,6 +9,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.WriteBatch;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -28,7 +30,8 @@ public class InventoryActivity extends AppCompatActivity {
 
     private CollectionReference inventoryReference;
     private ListenerRegistration inventoryListener;
-
+    private static final int PAGE_SIZE = 20;
+    private int inventoryLimit = PAGE_SIZE;
     private LinearLayout addItemForm;
     private LinearLayout inventoryItemsContainer;
 
@@ -65,6 +68,8 @@ public class InventoryActivity extends AppCompatActivity {
             }
         });
     }
+
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -185,21 +190,64 @@ public class InventoryActivity extends AppCompatActivity {
 
         saveButton.setEnabled(false);
 
-        pendingSave = inventoryReference.add(item);
+
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+        DocumentReference orgRef = inventoryReference.getParent();
+        DocumentReference itemRef = inventoryReference.document();
+
+        pendingSave = orgRef.get().continueWithTask(task -> {
+
+                    String ownerId = task.getResult().getString("ownerId");
+
+                    WriteBatch batch = db.batch();
+                    batch.set(itemRef, item);
+
+                    if (InventoryIssueNotificationHelper.isLowStock(quantity)) {
+
+                        DocumentReference notificationRef = orgRef
+                                .collection("notifications")
+                                .document("inventory_low_" + itemRef.getId());
+
+                        Map<String, Object> notification = new HashMap<>();
+
+                        notification.put("recipientId", ownerId);
+                        notification.put("senderId", user.getUid());
+                        notification.put("message",
+                                InventoryIssueNotificationHelper.lowStockMessage(name));
+                        notification.put("type", "INVENTORY");
+                        notification.put("read", false);
+                        notification.put("createdAt", FieldValue.serverTimestamp());
+                        notification.put("inventoryId", itemRef.getId());
+
+                        batch.set(notificationRef, notification);
+                    }
+
+                    return batch.commit();
+                });
         observePendingSave();
     }
 
     @Override
     protected void onStart() {
         super.onStart();
+        observePendingSave();
+        loadInventory();
+    }
 
+    private void loadInventory() {
         if (inventoryReference == null) {
             return;
         }
-observePendingSave();
+
+        if (inventoryListener != null) {
+            inventoryListener.remove();
+            inventoryListener = null;
+        }
 
         inventoryListener = inventoryReference
                 .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(inventoryLimit + 1)
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
@@ -214,8 +262,16 @@ observePendingSave();
                         return;
                     }
 
+                    int displayedCount = 0;
+
                     for (DocumentSnapshot document :
                             snapshot.getDocuments()) {
+
+                        if (displayedCount >= inventoryLimit) {
+                            break;
+                        }
+
+                        displayedCount++;
 
                         String name = document.getString("name");
                         String category =
@@ -234,7 +290,7 @@ observePendingSave();
                         itemView.setText(
                                 name
                                         + "\nQuantity: "
-                                        + (quantity == null ? 0 : quantity)
+                                        + (quantity == null ? "Unavailable" : quantity.toString())
                                         + "\nCategory: "
                                         + (category == null ? "" : category)
                                         + "\nDescription: "
@@ -258,6 +314,17 @@ observePendingSave();
 
                         inventoryItemsContainer.addView(
                                 itemView, params);
+                    }
+                    if (snapshot.size() > inventoryLimit) {
+                        Button loadMoreButton = new Button(this);
+                        loadMoreButton.setText("Load More");
+
+                        loadMoreButton.setOnClickListener(v -> {
+                            inventoryLimit += PAGE_SIZE;
+                            loadInventory();
+                        });
+
+                        inventoryItemsContainer.addView(loadMoreButton);
                     }
                 });
     }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:orientation="vertical"
+    android:background="@drawable/organization_button_background">
+
+    <TextView
+        android:id="@+id/issueCommentAuthor"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/stafflink_1"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        tools:text="Jordan" />
+
+    <TextView
+        android:id="@+id/issueCommentText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="@android:color/black"
+        android:textSize="15sp"
+        tools:text="I turned off the dishwasher for now." />
+
+    <TextView
+        android:id="@+id/issueCommentDate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="#666666"
+        android:textSize="12sp"
+        tools:text="Dec 9, 2026, 7:35 PM" />
+
+</LinearLayout>
