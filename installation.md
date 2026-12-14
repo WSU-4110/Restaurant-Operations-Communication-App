@@ -67,6 +67,22 @@ Do not substitute a configuration from an unrelated Firebase project. Using a ne
    app/build/outputs/apk/debug/app-debug.apk
    ```
 
+### Command line
+
+From the repository root, run the Gradle Wrapper:
+
+```bash
+# Windows (PowerShell)
+.\gradlew assembleDebug
+.\gradlew test
+
+# macOS / Linux
+./gradlew assembleDebug
+./gradlew test
+```
+
+`assembleDebug` builds the debug APK (same output path as above). `test` runs the JUnit unit tests and prints each test and the total.
+
 ## 6\. Install and run
 
 ### Run from Android Studio
