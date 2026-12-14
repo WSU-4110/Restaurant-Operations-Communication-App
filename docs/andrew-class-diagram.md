@@ -1,6 +1,6 @@
 # Andrew Haddad — Class Diagram
 
-StaffLink — Accounts, Organizations, Join Codes, Role Page, Task List, Task Detail, and Leave Organization
+Accounts, Organizations, Join Codes, Role Page, Task List, Task Detail, and Leave Organization
 
 ```mermaid
 classDiagram
@@ -164,7 +164,7 @@ classDiagram
     OrganizationsActivity ..> MainActivity : log out
     OrganizationHomeActivity ..> OrganizationLeavePolicy : checks before leaving
     OrganizationHomeActivity ..> OrganizationsActivity : after leaving
-    OrganizationLeavePolicy +-- Result
+    OrganizationLeavePolicy *-- Result
     OrganizationLeavePolicy ..> Result : returns
     OrganizationHomeActivity ..> RoleActivity : opens
     RoleActivity ..> TaskListActivity : opens
